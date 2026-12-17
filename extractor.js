@@ -33,20 +33,48 @@ function detectAudienceOrContext(text) {
   return cues.some((c) => t.includes(c));
 }
 
+function hasStrongDataSignal(s) {
+  return /(\brp\.?\s?\d|\d+\s?(%|persen|rb|ribu|juta|k|pcs|buah|orang|kg|km|jam|hari|minggu|bulan|tahun|x)\b|\b\d{2,}\b|https?:\/\/|@|\b\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?\b)/i.test(s);
+}
+
+function hasDataCue(s) {
+  const lower = s.toLowerCase();
+  const cues = ['harga', 'idr', 'persen', 'stok', 'jadwal', 'tanggal', 'link', 'whatsapp', 'email', 'nomor', 'telp', 'telepon', 'alamat', 'budget', 'anggaran', 'maksimal', 'minimal', 'contoh', 'misal', 'usia', 'umur', 'deadline', 'diskon', 'promo', 'bonus'];
+  if (cues.some((c) => lower.includes(c))) return true;
+  // short/ambiguous cues need word boundaries
+  if (/\b(rp|wa|no|hp|ig|fb)\b/i.test(s)) return true;
+  if (/\b(nama|jam)\b/i.test(s)) return true;
+  if (/\b(harus|jangan|hindari|tanpa|wajib|boleh|tidak boleh|sertakan|gunakan)\b/i.test(s)) return true;
+  return false;
+}
+
+function looksLikeMainInstruction(s) {
+  return /^(buatkan|buat|tuliskan|tulis|rangkum|ringkas|analisis|analisa|jelaskan|susun|bandingkan|idekan|berikan|kembangkan|perbaiki|bantu|rekomendasikan|sarankan|carikan|cari|review|tinjau|ubah|konversi|terjemahkan|saya mau|saya ingin|aku mau|aku ingin|kami mau|kita mau)\b/i.test(cleanText(s));
+}
+
 function extractDataPieces(text) {
   const pieces = [];
   const t = text || '';
   const sentences = splitSentences(t);
-  const dataCues = ['harga', 'rp', 'idr', '%', 'persen', 'jumlah', 'stok', 'nama', 'jadwal', 'tanggal', 'jam', 'link', 'wa', 'whatsapp', 'email', 'no ', 'nomor', 'telp', 'telepon', 'alamat', 'budget', 'anggaran', 'maks', 'minimal', 'min', 'max', 'jangan', 'hindari', 'harus', 'wajib', 'format', 'contoh', 'misal', 'usia', 'umur', 'target'];
+
   for (const s of sentences) {
-    const lower = s.toLowerCase();
-    const hasNumber = /\d/.test(s);
-    const hasCue = dataCues.some((c) => lower.includes(c));
-    const hasConstraint = /\b(harus|jangan|hindari|tanpa|maksimal|minimal|wajib|boleh|tidak boleh)\b/i.test(s);
-    if (hasNumber || hasCue || hasConstraint) pieces.push(s);
+    const strong = hasStrongDataSignal(s);
+    const cue = hasDataCue(s);
+    const constraint = /\b(harus|jangan|hindari|tanpa|maksimal|minimal|wajib|boleh|tidak boleh|sertakan|gunakan)\b/i.test(s);
+    const instructionLike = looksLikeMainInstruction(s);
+
+    if (!(strong || cue || constraint)) continue;
+    // Skip instruction-like sentence unless it contains explicit key:value or strong concrete data (url/email/rp/date/number+unit)
+    if (instructionLike && !strong && !/\b(nama|harga|promo|jadwal|lokasi|link|cta|kontak|email|wa|whatsapp|budget|deadline|alamat|nomor|telp)\s*[:=-]/i.test(s)) continue;
+    // Skip generic "buatkan 5 caption..." style count unless there is concrete data
+    const onlyCount = /\b\d+\s*(caption|ide|poin|point|butir|opsi|alternatif|paragraf|contoh|soal|variasi|slide|kata|kalimat)\b/i.test(s);
+    if (onlyCount && instructionLike && !strong && !/\b(harga|rp|budget|jadwal|tanggal|link|wa|email|nomor|telp|promo|diskon|nama\s*:)/i.test(s)) continue;
+
+    pieces.push(s);
   }
+
   // capture explicit key:value like chunks
-  const kv = t.match(/(?:nama|harga|promo|jadwal|lokasi|link|cta|kontak|email|wa|whatsapp|budget|target|platform|topik|tema|bahasa|gaya|durasi|jumlah)\s*[:=-]\s*[^,.\n]+/gi);
+  const kv = t.match(/(?:nama|harga|promo|jadwal|lokasi|link|cta|kontak|email|wa|whatsapp|budget|target|platform|topik|tema|bahasa|gaya|durasi|jumlah|deadline|audien?s|produk|layanan)\s*[:=-]\s*[^,;\n]+/gi);
   if (kv) {
     for (const item of kv) {
       const cleaned = cleanText(item);
@@ -61,21 +89,41 @@ function extractInstruction(text, template) {
   const verbRe = /\b(buatkan|buat|tuliskan|tulis|rangkum|ringkas|analisis|analisa|jelaskan|susun|bandingkan|idekan|berikan|kembangkan|perbaiki|bantu|rekomendasikan|sarankan|carikan|cari|review|tinjau|ubah|konversi|terjemahkan)\b/i;
   const found = sentences.find((s) => verbRe.test(s));
   if (found) {
-    // keep it directive and concise
     let s = found;
-    // if sentence starts with context, try to trim before verb
     const idx = s.toLowerCase().search(verbRe);
     if (idx > 40) s = s.slice(idx);
     s = s.replace(/^(saya mau|saya ingin|aku mau|aku ingin|mau|ingin|tolong|coba|please)\s+/i, '');
     s = s.charAt(0).toUpperCase() + s.slice(1);
     return cleanText(s);
   }
-  // fallback: derive from narrative
+
   const raw = cleanText(text);
   if (!raw) return '';
-  const short = raw.length > 140 ? raw.slice(0, 140).trim() + '...' : raw;
+
+  // Convert intent-style narrative ("Saya mau/ingin ...") into a clear instruction.
+  const intent = raw.match(/^(?:saya|aku|kami|kita)\s+(?:mau|ingin|pengen|butuh|perlu)\s+(.+)$/i);
+  if (intent) {
+    let goal = cleanText(intent[1]).replace(/[.?!]+$/, '');
+    const lowerGoal = goal.toLowerCase();
+    if (/^bikin\b/i.test(goal)) {
+      goal = 'Buatkan ' + goal.replace(/^bikin\b\s*/i, '');
+    } else if (/^buat\b/i.test(goal) && !/^buatkan\b/i.test(goal)) {
+      goal = 'Buatkan ' + goal.replace(/^buat\b\s*/i, '');
+    } else if (verbRe.test(lowerGoal.split(/\s+/).slice(0, 2).join(' '))) {
+      return goal.charAt(0).toUpperCase() + goal.slice(1);
+    } else {
+      let usePrefix = template?.defaults?.instructionPrefix || 'Buatkan';
+      if (/^(konten|caption|postingan|naskah|skrip|materi|prompt|rencana|draft|ide|daftar|teks)/i.test(goal)) usePrefix = 'Buatkan';
+      if (/^(analisis|ringkasan|rangkuman|evaluasi)/i.test(goal)) usePrefix = 'Lakukan';
+      if (/^penjelasan\b/i.test(goal)) usePrefix = 'Buatkan';
+      goal = `${usePrefix} ${goal}`;
+    }
+    const instruction = goal.replace(/\s+/g, ' ').trim();
+    return instruction.charAt(0).toUpperCase() + instruction.slice(1);
+  }
+
+  const short = raw.length > 160 ? raw.slice(0, 160).trim() + '...' : raw;
   const prefix = template?.defaults?.instructionPrefix || 'Bantu saya';
-  // Avoid double prefix if already similar
   if (/^(bantu saya|buatkan|jelaskan|analisis|rangkum|tuliskan|berikan ide)/i.test(short)) return short;
   return `${prefix} ${short.charAt(0).toLowerCase()}${short.slice(1)}`.replace(/\s+\.\.\.$/, '...');
 }
