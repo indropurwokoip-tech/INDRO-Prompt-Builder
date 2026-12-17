@@ -27,12 +27,24 @@ const els = {
   importHistoryBtn: document.getElementById('importHistoryBtn'),
   importHistoryInput: document.getElementById('importHistoryInput'),
   historyList: document.getElementById('historyList'),
+  historyCount: document.getElementById('historyCount'),
+  historyDetails: document.getElementById('historyDetails'),
   previewOutput: document.getElementById('previewOutput'),
   previewNote: document.getElementById('previewNote'),
+  previewWrap: document.getElementById('previewWrap'),
   saveState: document.getElementById('saveState'),
   composerLabel: document.getElementById('composerLabel'),
   composerHint: document.getElementById('composerHint'),
   toast: document.getElementById('toast'),
+  aboutIndroBtn: document.getElementById('aboutIndroBtn'),
+  aboutIndro: document.getElementById('aboutIndro'),
+  themeToggle: document.getElementById('themeToggle'),
+  clarifyBanner: document.getElementById('clarifyBanner'),
+  clarifyBannerTitle: document.getElementById('clarifyBannerTitle'),
+  clarifyBannerText: document.getElementById('clarifyBannerText'),
+  expandBlocksBtn: document.getElementById('expandBlocksBtn'),
+  collapseBlocksBtn: document.getElementById('collapseBlocksBtn'),
+  draftPanel: document.getElementById('draftPanel'),
   fields: {
     instruction: document.getElementById('field-instruction'),
     narrative: document.getElementById('field-narrative'),
@@ -46,6 +58,20 @@ const els = {
     data: document.getElementById('status-data'),
     role: document.getElementById('status-role'),
     output: document.getElementById('status-output'),
+  },
+  toggles: {
+    instruction: document.getElementById('toggle-instruction'),
+    narrative: document.getElementById('toggle-narrative'),
+    data: document.getElementById('toggle-data'),
+    role: document.getElementById('toggle-role'),
+    output: document.getElementById('toggle-output'),
+  },
+  bodies: {
+    instruction: document.getElementById('body-instruction'),
+    narrative: document.getElementById('body-narrative'),
+    data: document.getElementById('body-data'),
+    role: document.getElementById('body-role'),
+    output: document.getElementById('body-output'),
   },
 };
 
@@ -66,14 +92,23 @@ function createEmptyDraft() {
   };
 }
 
+const UI = {
+  THEME_KEY: 'indro_ui_theme',
+  MODE_KEY: 'indro_ui_mode',
+};
+
 // ---------- Init ----------
 function init() {
   populateTemplateSelect();
   bindEvents();
+  applySavedTheme();
+  applySavedMode();
   loadInitialDraft();
   renderAll();
+  syncStepState();
   if (!draft.chat.length) {
     pushBotMessage('Ceritakan kebutuhanmu. Saya akan merangkainya jadi prompt **INDRO** yang siap ditempel ke ChatGPT, Claude, Gemini, atau AI lainnya.');
+    pushBotMessage('Tips cepat: sebutkan **tujuan**, **audiens**, **data/batasan**, dan **format hasil** yang kamu mau.');
   }
 }
 
@@ -110,7 +145,31 @@ function bindEvents() {
 
   // per-block reset buttons
   document.querySelectorAll('[data-reset-field]').forEach((btn) => {
-    btn.addEventListener('click', () => onResetField(btn.getAttribute('data-reset-field')));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onResetField(btn.getAttribute('data-reset-field'));
+    });
+  });
+
+  // block accordion toggles
+  for (const field of BLOCK_FIELDS) {
+    const t = els.toggles[field];
+    if (t) t.addEventListener('click', () => toggleBlock(field));
+  }
+  if (els.expandBlocksBtn) els.expandBlocksBtn.addEventListener('click', () => setAllBlocksOpen(true));
+  if (els.collapseBlocksBtn) els.collapseBlocksBtn.addEventListener('click', () => setAllBlocksOpen(false));
+
+  // about / theme / mode
+  if (els.aboutIndroBtn) {
+    els.aboutIndroBtn.addEventListener('click', () => {
+      const hidden = els.aboutIndro.hasAttribute('hidden');
+      if (hidden) els.aboutIndro.removeAttribute('hidden'); else els.aboutIndro.setAttribute('hidden', '');
+      els.aboutIndroBtn.setAttribute('aria-expanded', String(hidden));
+    });
+  }
+  if (els.themeToggle) els.themeToggle.addEventListener('click', toggleTheme);
+  document.querySelectorAll('input[name="uiMode"]').forEach((r) => {
+    r.addEventListener('change', () => applyMode(r.value, true));
   });
 
   els.templateSelect.addEventListener('change', onTemplateChange);
@@ -132,6 +191,8 @@ function bindEvents() {
       renderPreview();
       markUnsaved();
       scheduleAutoSave();
+      syncStepState();
+      syncClarifyBanner();
     });
   }
 
@@ -494,6 +555,9 @@ function renderAll() {
   renderChat();
   renderComposerState();
   renderHistory();
+  syncClarifyBanner();
+  syncStepState();
+  applyMode(getCurrentMode(), false);
 }
 
 function syncTemplateUI() {
@@ -604,16 +668,17 @@ function escapeHtml(s) {
 
 function renderComposerState() {
   const clarifying = draft.phase === 'clarify' && draft.pendingQuestions.length > 0;
-  els.composerLabel.textContent = clarifying ? 'Jawaban klarifikasi' : 'Narasi / kebutuhan';
-  els.generateBtn.textContent = clarifying ? 'Kirim Jawaban' : 'Buat Draft INDRO';
+  els.composerLabel.textContent = clarifying ? 'Jawaban untuk ' + (labelFor(draft.pendingQuestions[0].field) || 'klarifikasi') : 'Narasi / kebutuhan';
+  els.generateBtn.innerHTML = clarifying ? 'Kirim Jawaban' : '<span aria-hidden="true">&#10022;</span> Buat Draft INDRO';
   els.skipQuestionsBtn.style.display = clarifying ? 'inline-flex' : 'none';
   els.exampleAnswerBtn.style.display = clarifying ? 'inline-flex' : 'none';
   els.narrativeInput.placeholder = clarifying
-    ? 'Jawab pertanyaan di atas. Bisa nomor (1. ..., 2. ...) atau langsung jawab bebas.'
+    ? 'Jawab singkat di sini. Bisa nomor (1. ..., 2. ...) atau langsung jawab bebas.'
     : 'Contoh: Saya mau bikin caption promosi kelas AI untuk UMKM pemilik warung, bahasanya sederhana, targetnya biar mau daftar.';
   els.composerHint.textContent = clarifying
     ? 'Tips: jawab singkat saja. Bisa format "1. ... 2. ..." atau klik "Isi contoh jawaban" lalu edit.'
     : 'Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.';
+  syncClarifyBanner();
 }
 
 function renderHistory() {
@@ -688,6 +753,97 @@ function onDeleteDraft(id) {
   }
   renderHistory();
   showToast('Draft dihapus.');
+}
+
+// ---------- UI helpers ----------
+function getCurrentMode() {
+  const checked = document.querySelector('input[name="uiMode"]:checked');
+  return checked ? checked.value : 'lengkap';
+}
+
+function applySavedTheme() {
+  const saved = localStorage.getItem(UI.THEME_KEY);
+  if (saved === 'dark' || saved === 'light') applyTheme(saved, false);
+}
+
+function applyTheme(theme, persist = true) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const icon = els.themeToggle ? els.themeToggle.querySelector('.theme-icon') : null;
+  if (icon) icon.textContent = theme === 'dark' ? String.fromCodePoint(0x2600) : String.fromCodePoint(0x263E);
+  if (els.themeToggle) els.themeToggle.setAttribute('aria-label', theme === 'dark' ? 'Ganti tema terang' : 'Ganti tema gelap');
+  if (persist) {
+    try { localStorage.setItem(UI.THEME_KEY, theme); } catch { /* storage may be disabled */ }
+  }
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(current === 'dark' ? 'light' : 'dark', true);
+}
+
+function applySavedMode() {
+  const saved = localStorage.getItem(UI.MODE_KEY);
+  applyMode(saved === 'cepat' ? 'cepat' : 'lengkap', false);
+}
+
+function applyMode(mode, persist = true) {
+  const input = document.querySelector('input[name="uiMode"][value="' + mode + '"]');
+  if (input) input.checked = true;
+  document.body.classList.toggle('mode-cepat', mode === 'cepat');
+  if (persist) {
+    try { localStorage.setItem(UI.MODE_KEY, mode); } catch { /* ignore */ }
+    showToast(mode === 'cepat' ? 'Mode Cepat: fokus tulis ? draft ? salin.' : 'Mode Lengkap: semua blok INDRO tersedia.');
+  }
+  syncStepState();
+}
+
+function toggleBlock(field) {
+  const t = els.toggles[field];
+  const b = els.bodies[field];
+  if (!t || !b) return;
+  const willOpen = t.getAttribute('aria-expanded') !== 'true';
+  t.setAttribute('aria-expanded', String(willOpen));
+  b.hidden = !willOpen;
+}
+
+function setAllBlocksOpen(open) {
+  for (const field of BLOCK_FIELDS) {
+    const t = els.toggles[field];
+    const b = els.bodies[field];
+    if (!t || !b) continue;
+    t.setAttribute('aria-expanded', String(open));
+    b.hidden = !open;
+  }
+}
+
+function syncClarifyBanner() {
+  if (!els.clarifyBanner) return;
+  const clarifying = draft.phase === 'clarify' && draft.pendingQuestions.length > 0;
+  els.clarifyBanner.style.display = clarifying ? 'flex' : 'none';
+  if (!clarifying) return;
+  const fields = draft.pendingQuestions.map((q) => labelFor(q.field)).filter(Boolean);
+  const focus = fields.slice(0, 2).join(' dan ');
+  els.clarifyBannerTitle.textContent = 'Butuh ' + draft.pendingQuestions.length + ' info singkat' + (focus ? ' (' + focus + ')' : '');
+  els.clarifyBannerText.textContent = draft.pendingQuestions[0]?.question || 'Jawab singkat pertanyaan di bawah supaya prompt lebih pas.';
+}
+
+function syncStepState() {
+  const hasDraft = Boolean(draft.sourceNarrative || draft.id || BLOCK_FIELDS.some((f) => (draft.blocks[f] || '').trim()));
+  const ready = hasDraft && draft.phase !== 'clarify';
+  const items = document.querySelectorAll('.step-item');
+  items.forEach((el) => {
+    const step = Number(el.getAttribute('data-step'));
+    el.classList.remove('active', 'done');
+    if (step === 1) {
+      if (!hasDraft) el.classList.add('active');
+      else el.classList.add('done');
+    } else if (step === 2) {
+      if (hasDraft && draft.phase === 'clarify') el.classList.add('active');
+      else if (ready) el.classList.add('done');
+    } else if (step === 3) {
+      if (ready) el.classList.add('active');
+    }
+  });
 }
 
 // ---------- Helpers ----------

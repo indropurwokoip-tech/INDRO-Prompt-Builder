@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>INDRO Prompt Builder</title>
   <meta name="description" content="Ubah narasi menjadi prompt terstruktur INDRO (Instruction, Narrative, Data, Role, Output) siap tempel ke ChatGPT, Claude, Gemini, dan AI lainnya." />
-  <meta name="theme-color" content="#f4efe7" />
+  <meta name="theme-color" content="#2563eb" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -25,18 +25,36 @@
         </div>
         <div class="brand-text">
           <p class="eyebrow">Prompt Builder</p>
-          <h1>INDRO Prompt Builder</h1>
+          <div class="title-row">
+            <h1>INDRO Prompt Builder</h1>
+            <button class="help-dot" id="aboutIndroBtn" type="button" aria-expanded="false" aria-controls="aboutIndro" title="Apa itu INDRO?">?</button>
+          </div>
           <p class="tagline">Ceritakan kebutuhanmu. Dapatkan prompt siap tempel ke AI.</p>
+          <div class="about-pop" id="aboutIndro" hidden>
+            <strong>Apa itu INDRO?</strong>
+            <p>Kerangka prompt agar instruksi ke AI jelas: <b>I</b>nstruction (perintah), <b>N</b>arrative (konteks), <b>D</b>ata (fakta/batasan), <b>R</b>ole (peran AI), <b>O</b>utput (format hasil).</p>
+          </div>
         </div>
       </div>
       <div class="topbar-actions">
-        <label class="template-picker">
-          <span>Template</span>
-          <select id="templateSelect" aria-label="Pilih template"></select>
-        </label>
-        <button id="newDraftBtn" class="btn btn-ghost" type="button" title="Mulai draft baru">Draft Baru</button>
+        <div class="mode-switch" role="radiogroup" aria-label="Mode tampilan">
+          <label class="mode-pill"><input type="radio" name="uiMode" value="lengkap" checked><span>Mode Lengkap</span></label>
+          <label class="mode-pill"><input type="radio" name="uiMode" value="cepat"><span>Mode Cepat</span></label>
+        </div>
+        <button id="themeToggle" class="btn btn-ghost btn-icon" type="button" aria-label="Ganti tema" title="Ganti tema terang/gelap">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+        </button>
+        <button id="newDraftBtn" class="btn btn-ghost" type="button" title="Mulai draft baru">+ Draft Baru</button>
       </div>
     </header>
+
+    <section class="steps-bar" aria-label="Langkah penggunaan">
+      <div class="step-item active" data-step="1"><span class="step-num">1</span><span class="step-text"><strong>Tulis kebutuhan</strong><small>Ceritakan apa yang kamu mau</small></span></div>
+      <div class="step-line" aria-hidden="true"></div>
+      <div class="step-item" data-step="2"><span class="step-num">2</span><span class="step-text"><strong>Cek draft INDRO</strong><small>Lengkapi blok yang perlu</small></span></div>
+      <div class="step-line" aria-hidden="true"></div>
+      <div class="step-item" data-step="3"><span class="step-num">3</span><span class="step-text"><strong>Salin prompt</strong><small>Tempel ke ChatGPT/Gemini</small></span></div>
+    </section>
 
     <main class="workspace">
       <section class="panel panel-chat" aria-labelledby="chat-title">
@@ -44,9 +62,31 @@
           <div>
             <p class="panel-kicker">Langkah 1</p>
             <h2 id="chat-title">Ceritakan Skenario</h2>
-            <p class="panel-sub">Tulis narasi bebas. Sistem akan merangkai draft INDRO otomatis.</p>
+            <p class="panel-sub">Tulis kebutuhanmu dengan bahasa bebas. AI akan merangkai draft INDRO otomatis.</p>
           </div>
-          <span class="pill pill-soft" id="modePill">Hybrid (tanpa API key)</span>
+          <div class="panel-head-right-meta">
+            <label class="template-picker template-picker-inline">
+              <span>Template</span>
+              <select id="templateSelect" aria-label="Pilih template"></select>
+            </label>
+            <span class="pill pill-soft" id="modePill">Tanpa API key</span>
+          </div>
+        </div>
+
+        <div class="quick-examples" aria-label="Contoh cepat">
+          <span class="quick-label">Mulai cepat:</span>
+          <button class="chip" type="button" data-example="Saya mau bikin 5 caption Instagram untuk promosi kelas AI bagi pemilik warung. Bahasanya sederhana dan mengajak.">Promosi UMKM</button>
+          <button class="chip" type="button" data-example="Jelaskan konsep inflasi untuk siswa SMA dengan contoh sehari-hari. Jangan terlalu teknis.">Materi Edukasi</button>
+          <button class="chip" type="button" data-example="Analisis kenapa penjualan kopi turun minggu ini. Data: omzet turun 20%, hujan 4 hari, stok cup habis 2 hari. Beri rekomendasi aksi.">Analisis Bisnis</button>
+          <button class="chip" type="button" data-example="Buatkan fungsi JavaScript untuk validasi email dan nomor HP Indonesia, lengkap dengan contoh uji.">Coding</button>
+        </div>
+
+        <div id="clarifyBanner" class="clarify-banner" style="display:none" role="status" aria-live="polite">
+          <span class="clarify-icon" aria-hidden="true">!</span>
+          <div>
+            <strong id="clarifyBannerTitle">Butuh sedikit info lagi</strong>
+            <p id="clarifyBannerText">Jawab singkat pertanyaan di bawah supaya prompt lebih pas.</p>
+          </div>
         </div>
 
         <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Percakapan"></div>
@@ -58,27 +98,19 @@
             <p class="hint" id="composerHint">Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.</p>
             <div class="composer-actions">
               <button id="exampleAnswerBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Isi contoh jawaban</button>
-              <button id="skipQuestionsBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Lewati, pakai draft dulu</button>
+              <button id="skipQuestionsBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Lewati dulu</button>
               <button id="generateBtn" class="btn btn-primary" type="button">Buat Draft INDRO</button>
             </div>
           </div>
         </div>
-
-        <div class="quick-examples" aria-label="Contoh cepat">
-          <span class="quick-label">Coba contoh:</span>
-          <button class="chip" type="button" data-example="Saya mau bikin 5 caption Instagram untuk promosi kelas AI bagi pemilik warung. Bahasanya sederhana dan mengajak.">Promosi UMKM</button>
-          <button class="chip" type="button" data-example="Jelaskan konsep inflasi untuk siswa SMA dengan contoh sehari-hari. Jangan terlalu teknis.">Materi Edukasi</button>
-          <button class="chip" type="button" data-example="Analisis kenapa penjualan kopi turun minggu ini. Data: omzet turun 20%, hujan 4 hari, stok cup habis 2 hari. Beri rekomendasi aksi.">Analisis Bisnis</button>
-          <button class="chip" type="button" data-example="Buatkan fungsi JavaScript untuk validasi email dan nomor HP Indonesia, lengkap dengan contoh uji.">Coding</button>
-        </div>
       </section>
 
-      <section class="panel panel-draft" aria-labelledby="draft-title">
+      <section class="panel panel-draft" id="draftPanel" aria-labelledby="draft-title">
         <div class="panel-head panel-head-draft">
           <div>
             <p class="panel-kicker">Langkah 2</p>
             <h2 id="draft-title">Draft INDRO</h2>
-            <p class="panel-sub">Periksa dan edit blok di bawah ini sebelum disalin.</p>
+            <p class="panel-sub">Periksa blok penting (I, D, O). Blok lain bisa disesuaikan bila perlu.</p>
           </div>
           <div class="draft-meta">
             <span class="pill" id="templateBadge">Template: Umum</span>
@@ -86,130 +118,190 @@
           </div>
         </div>
 
+        <div class="draft-toolbar">
+          <div class="draft-toolbar-left">
+            <button type="button" class="btn btn-ghost btn-small" id="expandBlocksBtn">Buka semua blok</button>
+            <button type="button" class="btn btn-ghost btn-small" id="collapseBlocksBtn">Ringkas blok</button>
+          </div>
+          <p class="draft-toolbar-note"><span class="dot dot-ok"></span> Cukup <span class="dot dot-warn"></span> Perlu detail</p>
+        </div>
+
         <div class="blocks" id="blocks">
-          <article class="block-card" data-field="instruction">
-            <div class="block-head">
+                    <article class="block-card is-core" data-field="instruction">
+            <button type="button" class="block-toggle" id="toggle-instruction" aria-expanded="true" aria-controls="body-instruction">
               <div class="block-title">
                 <span class="block-letter">I</span>
-                <div>
-                  <label class="block-name" for="field-instruction">Instruction</label>
-                  <p class="block-desc">Perintah inti yang harus dikerjakan AI.</p>
+                <div class="block-title-text">
+                  <span class="block-name">Instruction</span>
+                  <span class="block-desc">Perintah inti yang harus dikerjakan AI.</span>
                 </div>
               </div>
               <div class="block-head-right">
                 <span class="status-badge needs" id="status-instruction">Perlu detail</span>
-                <button type="button" class="btn-icon-reset" data-reset-field="instruction" title="Reset blok ini" aria-label="Reset blok instruction">Reset</button>
+                <span class="chevron" aria-hidden="true"></span>
+              </div>
+            </button>
+            <div class="block-body" id="body-instruction" >
+              <label class="sr-only" for="field-instruction">Instruction</label>
+              <textarea id="field-instruction" class="block-input" rows="3" placeholder="Contoh: Buatkan 5 caption promosi untuk..."></textarea>
+              <div class="block-foot">
+                <span class="field-hint" id="hint-instruction">Tulis hasil akhir yang kamu mau dari AI.</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="instruction" title="Reset blok ini" aria-label="Reset blok instruction">Reset blok</button>
               </div>
             </div>
-            <textarea id="field-instruction" class="block-input" rows="3" placeholder="Contoh: Buatkan 5 caption promosi untuk..."></textarea>
           </article>
 
-          <article class="block-card" data-field="narrative">
-            <div class="block-head">
+                    <article class="block-card is-optional" data-field="narrative">
+            <button type="button" class="block-toggle" id="toggle-narrative" aria-expanded="false" aria-controls="body-narrative">
               <div class="block-title">
                 <span class="block-letter">N</span>
-                <div>
-                  <label class="block-name" for="field-narrative">Narrative</label>
-                  <p class="block-desc">Konteks, audiens, tujuan, dan situasi.</p>
+                <div class="block-title-text">
+                  <span class="block-name">Narrative</span>
+                  <span class="block-desc">Konteks, audiens, tujuan, dan situasi.</span>
                 </div>
               </div>
               <div class="block-head-right">
                 <span class="status-badge needs" id="status-narrative">Perlu detail</span>
-                <button type="button" class="btn-icon-reset" data-reset-field="narrative" title="Reset blok ini" aria-label="Reset blok narrative">Reset</button>
+                <span class="chevron" aria-hidden="true"></span>
+              </div>
+            </button>
+            <div class="block-body" id="body-narrative" hidden>
+              <label class="sr-only" for="field-narrative">Narrative</label>
+              <textarea id="field-narrative" class="block-input" rows="3" placeholder="Contoh: Target audiens pemilik warung, tujuannya ajak ikut kelas..."></textarea>
+              <div class="block-foot">
+                <span class="field-hint" id="hint-narrative">Beri konteks siapa, untuk apa, dan situasinya.</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="narrative" title="Reset blok ini" aria-label="Reset blok narrative">Reset blok</button>
               </div>
             </div>
-            <textarea id="field-narrative" class="block-input" rows="3" placeholder="Contoh: Target audiens pemilik warung, tujuan ajak ikut kelas..."></textarea>
           </article>
 
-          <article class="block-card" data-field="data">
-            <div class="block-head">
+                    <article class="block-card is-core" data-field="data">
+            <button type="button" class="block-toggle" id="toggle-data" aria-expanded="true" aria-controls="body-data">
               <div class="block-title">
                 <span class="block-letter">D</span>
-                <div>
-                  <label class="block-name" for="field-data">Data</label>
-                  <p class="block-desc">Fakta, batasan, angka, contoh, atau info wajib.</p>
+                <div class="block-title-text">
+                  <span class="block-name">Data</span>
+                  <span class="block-desc">Fakta, batasan, angka, contoh, atau info wajib.</span>
                 </div>
               </div>
               <div class="block-head-right">
                 <span class="status-badge needs" id="status-data">Perlu detail</span>
-                <button type="button" class="btn-icon-reset" data-reset-field="data" title="Reset blok ini" aria-label="Reset blok data">Reset</button>
+                <span class="chevron" aria-hidden="true"></span>
+              </div>
+            </button>
+            <div class="block-body" id="body-data" >
+              <label class="sr-only" for="field-data">Data</label>
+              <textarea id="field-data" class="block-input" rows="3" placeholder="Contoh: Nama produk: Kelas AI Warung, harga Rp50.000, jadwal Sabtu, daftar via WA 08xxxx."></textarea>
+              <div class="block-foot">
+                <span class="field-hint" id="hint-data">Isi data nyata/batasan. Kalau tidak ada, tulis: tidak ada data khusus.</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="data" title="Reset blok ini" aria-label="Reset blok data">Reset blok</button>
               </div>
             </div>
-            <textarea id="field-data" class="block-input" rows="3" placeholder="Contoh: Nama kelas..., harga..., jadwal..., link daftar..."></textarea>
           </article>
 
-          <article class="block-card" data-field="role">
-            <div class="block-head">
+                    <article class="block-card is-optional" data-field="role">
+            <button type="button" class="block-toggle" id="toggle-role" aria-expanded="false" aria-controls="body-role">
               <div class="block-title">
                 <span class="block-letter">R</span>
-                <div>
-                  <label class="block-name" for="field-role">Role</label>
-                  <p class="block-desc">Peran yang harus dimainkan AI.</p>
+                <div class="block-title-text">
+                  <span class="block-name">Role</span>
+                  <span class="block-desc">Peran yang harus dimainkan AI.</span>
                 </div>
               </div>
               <div class="block-head-right">
                 <span class="status-badge needs" id="status-role">Perlu detail</span>
-                <button type="button" class="btn-icon-reset" data-reset-field="role" title="Reset blok ini" aria-label="Reset blok role">Reset</button>
+                <span class="chevron" aria-hidden="true"></span>
+              </div>
+            </button>
+            <div class="block-body" id="body-role" hidden>
+              <label class="sr-only" for="field-role">Role</label>
+              <textarea id="field-role" class="block-input" rows="2" placeholder="Contoh: Bertindak sebagai copywriter media sosial..."></textarea>
+              <div class="block-foot">
+                <span class="field-hint" id="hint-role">Opsional, tapi membantu gaya jawaban AI.</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="role" title="Reset blok ini" aria-label="Reset blok role">Reset blok</button>
               </div>
             </div>
-            <textarea id="field-role" class="block-input" rows="2" placeholder="Contoh: Bertindak sebagai copywriter media sosial..."></textarea>
           </article>
 
-          <article class="block-card" data-field="output">
-            <div class="block-head">
+                    <article class="block-card is-core" data-field="output">
+            <button type="button" class="block-toggle" id="toggle-output" aria-expanded="true" aria-controls="body-output">
               <div class="block-title">
                 <span class="block-letter">O</span>
-                <div>
-                  <label class="block-name" for="field-output">Output</label>
-                  <p class="block-desc">Format, panjang, gaya, dan struktur hasil.</p>
+                <div class="block-title-text">
+                  <span class="block-name">Output</span>
+                  <span class="block-desc">Format, panjang, gaya, dan struktur hasil.</span>
                 </div>
               </div>
               <div class="block-head-right">
                 <span class="status-badge needs" id="status-output">Perlu detail</span>
-                <button type="button" class="btn-icon-reset" data-reset-field="output" title="Reset blok ini" aria-label="Reset blok output">Reset</button>
+                <span class="chevron" aria-hidden="true"></span>
+              </div>
+            </button>
+            <div class="block-body" id="body-output" >
+              <label class="sr-only" for="field-output">Output</label>
+              <textarea id="field-output" class="block-input" rows="3" placeholder="Contoh: 5 poin, bahasa sederhana, maksimal 2 kalimat per poin, ada CTA."></textarea>
+              <div class="block-foot">
+                <span class="field-hint" id="hint-output">Tentukan format: jumlah, gaya bahasa, panjang, struktur.</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="output" title="Reset blok ini" aria-label="Reset blok output">Reset blok</button>
               </div>
             </div>
-            <textarea id="field-output" class="block-input" rows="3" placeholder="Contoh: 5 poin, bahasa sederhana, maksimal 2 kalimat per poin..."></textarea>
           </article>
         </div>
 
-        <div class="output-actions">
+                <div class="output-actions">
           <div class="copy-mode" role="radiogroup" aria-label="Mode salin">
             <label class="radio-pill"><input type="radio" name="copyMode" value="indro" checked /> <span>Berlabel INDRO</span></label>
             <label class="radio-pill"><input type="radio" name="copyMode" value="utuh" /> <span>Prompt Utuh</span></label>
           </div>
           <div class="action-buttons">
             <button id="resetBlocksBtn" class="btn btn-ghost" type="button" title="Kosongkan semua blok INDRO">Reset Blok</button>
-            <button id="saveBtn" class="btn btn-ghost" type="button">Simpan ke Riwayat</button>
-            <button id="copyBtn" class="btn btn-primary" type="button">Salin Prompt</button>
+            <button id="saveBtn" class="btn btn-ghost" type="button">Simpan</button>
+            <button id="copyBtn" class="btn btn-primary btn-copy" type="button"><span class="btn-copy-icon" aria-hidden="true">⧉</span> Salin Prompt</button>
           </div>
         </div>
 
-        <div class="preview-wrap">
+        <div class="preview-wrap" id="previewWrap">
           <div class="preview-head">
             <label class="field-label" for="previewOutput">Preview hasil salin</label>
             <span class="preview-note" id="previewNote">Mode: Berlabel INDRO</span>
           </div>
           <textarea id="previewOutput" class="preview-output" rows="10" readonly></textarea>
+          <div class="preview-foot">
+            <p class="preview-foot-note">Setelah disalin, tempel ke AI favoritmu.</p>
+            <div class="quick-open">
+              <span class="quick-open-label">Buka:</span>
+              <a class="quick-open-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+              <a class="quick-open-link" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a>
+              <a class="quick-open-link" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
-    <section class="panel panel-history" aria-labelledby="history-title">
-      <div class="panel-head history-head">
-        <div>
-          <p class="panel-kicker">Riwayat Lokal</p>
-          <h2 id="history-title">Draft Tersimpan</h2>
-          <p class="panel-sub">Tersimpan di browser perangkat ini (tidak dikirim ke server).</p>
+        <section class="panel panel-history" aria-labelledby="history-title">
+      <details class="history-details" id="historyDetails">
+        <summary class="history-summary">
+          <div class="history-summary-left">
+            <span class="history-chevron" aria-hidden="true"></span>
+            <div>
+              <p class="panel-kicker">Riwayat Lokal</p>
+              <h2 id="history-title">Draft Tersimpan <span class="history-count" id="historyCount">0</span></h2>
+              <p class="panel-sub">Disimpan di browser ini saja (tidak dikirim ke server).</p>
+            </div>
+          </div>
+          <span class="history-summary-hint">Buka / tutup</span>
+        </summary>
+        <div class="history-body">
+          <div class="history-tools">
+            <button id="exportHistoryBtn" class="btn btn-ghost btn-small" type="button">Ekspor JSON</button>
+            <button id="importHistoryBtn" class="btn btn-ghost btn-small" type="button">Impor JSON</button>
+            <button id="clearHistoryBtn" class="btn btn-ghost btn-small" type="button">Hapus Semua</button>
+            <input id="importHistoryInput" type="file" accept="application/json,.json" hidden />
+          </div>
+          <div id="historyList" class="history-list"></div>
         </div>
-        <div class="history-tools">
-          <button id="exportHistoryBtn" class="btn btn-ghost btn-small" type="button">Ekspor JSON</button>
-          <button id="importHistoryBtn" class="btn btn-ghost btn-small" type="button">Impor JSON</button>
-          <button id="clearHistoryBtn" class="btn btn-ghost btn-small" type="button">Hapus Semua</button>
-          <input id="importHistoryInput" type="file" accept="application/json,.json" hidden />
-        </div>
-      </div>
-      <div id="historyList" class="history-list"></div>
+      </details>
     </section>
 
     <footer class="footer">
