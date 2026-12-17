@@ -1,0 +1,201 @@
+﻿<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>INDRO Prompt Builder</title>
+  <meta name="description" content="Ubah narasi menjadi prompt terstruktur INDRO (Instruction, Narrative, Data, Role, Output) siap tempel ke ChatGPT, Claude, Gemini, dan AI lainnya." />
+  <meta name="theme-color" content="#f4efe7" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span>I</span><span>N</span><span>D</span><span>R</span><span>O</span>
+        </div>
+        <div class="brand-text">
+          <p class="eyebrow">Prompt Builder</p>
+          <h1>INDRO Prompt Builder</h1>
+          <p class="tagline">Ceritakan kebutuhanmu. Dapatkan prompt siap tempel ke AI.</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label class="template-picker">
+          <span>Template</span>
+          <select id="templateSelect" aria-label="Pilih template"></select>
+        </label>
+        <button id="newDraftBtn" class="btn btn-ghost" type="button" title="Mulai draft baru">Draft Baru</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel panel-chat" aria-labelledby="chat-title">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker">Langkah 1</p>
+            <h2 id="chat-title">Ceritakan Skenario</h2>
+            <p class="panel-sub">Tulis narasi bebas. Sistem akan merangkai draft INDRO otomatis.</p>
+          </div>
+          <span class="pill pill-soft" id="modePill">Hybrid (tanpa API key)</span>
+        </div>
+
+        <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Percakapan"></div>
+
+        <div class="composer">
+          <label class="field-label" for="narrativeInput" id="composerLabel">Narasi / kebutuhan</label>
+          <textarea id="narrativeInput" rows="5" placeholder="Contoh: Saya mau bikin caption promosi kelas AI untuk UMKM pemilik warung, bahasanya sederhana, targetnya biar mau daftar."></textarea>
+          <div class="composer-foot">
+            <p class="hint" id="composerHint">Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.</p>
+            <div class="composer-actions">
+              <button id="skipQuestionsBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Lewati, pakai draft dulu</button>
+              <button id="generateBtn" class="btn btn-primary" type="button">Buat Draft INDRO</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-examples" aria-label="Contoh cepat">
+          <span class="quick-label">Coba contoh:</span>
+          <button class="chip" type="button" data-example="Saya mau bikin 5 caption Instagram untuk promosi kelas AI bagi pemilik warung. Bahasanya sederhana dan mengajak.">Promosi UMKM</button>
+          <button class="chip" type="button" data-example="Jelaskan konsep inflasi untuk siswa SMA dengan contoh sehari-hari. Jangan terlalu teknis.">Materi Edukasi</button>
+          <button class="chip" type="button" data-example="Analisis kenapa penjualan kopi turun minggu ini. Data: omzet turun 20%, hujan 4 hari, stok cup habis 2 hari. Beri rekomendasi aksi.">Analisis Bisnis</button>
+          <button class="chip" type="button" data-example="Buatkan fungsi JavaScript untuk validasi email dan nomor HP Indonesia, lengkap dengan contoh uji.">Coding</button>
+        </div>
+      </section>
+
+      <section class="panel panel-draft" aria-labelledby="draft-title">
+        <div class="panel-head panel-head-draft">
+          <div>
+            <p class="panel-kicker">Langkah 2</p>
+            <h2 id="draft-title">Draft INDRO</h2>
+            <p class="panel-sub">Periksa dan edit blok di bawah ini sebelum disalin.</p>
+          </div>
+          <div class="draft-meta">
+            <span class="pill" id="templateBadge">Template: Umum</span>
+            <span class="save-state" id="saveState">Belum disimpan</span>
+          </div>
+        </div>
+
+        <div class="blocks" id="blocks">
+          <article class="block-card" data-field="instruction">
+            <div class="block-head">
+              <div class="block-title">
+                <span class="block-letter">I</span>
+                <div>
+                  <label class="block-name" for="field-instruction">Instruction</label>
+                  <p class="block-desc">Perintah inti yang harus dikerjakan AI.</p>
+                </div>
+              </div>
+              <span class="status-badge needs" id="status-instruction">Perlu detail</span>
+            </div>
+            <textarea id="field-instruction" class="block-input" rows="3" placeholder="Contoh: Buatkan 5 caption promosi untuk..."></textarea>
+          </article>
+
+          <article class="block-card" data-field="narrative">
+            <div class="block-head">
+              <div class="block-title">
+                <span class="block-letter">N</span>
+                <div>
+                  <label class="block-name" for="field-narrative">Narrative</label>
+                  <p class="block-desc">Konteks, audiens, tujuan, dan situasi.</p>
+                </div>
+              </div>
+              <span class="status-badge needs" id="status-narrative">Perlu detail</span>
+            </div>
+            <textarea id="field-narrative" class="block-input" rows="3" placeholder="Contoh: Target audiens pemilik warung, tujuan ajak ikut kelas..."></textarea>
+          </article>
+
+          <article class="block-card" data-field="data">
+            <div class="block-head">
+              <div class="block-title">
+                <span class="block-letter">D</span>
+                <div>
+                  <label class="block-name" for="field-data">Data</label>
+                  <p class="block-desc">Fakta, batasan, angka, contoh, atau info wajib.</p>
+                </div>
+              </div>
+              <span class="status-badge needs" id="status-data">Perlu detail</span>
+            </div>
+            <textarea id="field-data" class="block-input" rows="3" placeholder="Contoh: Nama kelas..., harga..., jadwal..., link daftar..."></textarea>
+          </article>
+
+          <article class="block-card" data-field="role">
+            <div class="block-head">
+              <div class="block-title">
+                <span class="block-letter">R</span>
+                <div>
+                  <label class="block-name" for="field-role">Role</label>
+                  <p class="block-desc">Peran yang harus dimainkan AI.</p>
+                </div>
+              </div>
+              <span class="status-badge needs" id="status-role">Perlu detail</span>
+            </div>
+            <textarea id="field-role" class="block-input" rows="2" placeholder="Contoh: Bertindak sebagai copywriter media sosial..."></textarea>
+          </article>
+
+          <article class="block-card" data-field="output">
+            <div class="block-head">
+              <div class="block-title">
+                <span class="block-letter">O</span>
+                <div>
+                  <label class="block-name" for="field-output">Output</label>
+                  <p class="block-desc">Format, panjang, gaya, dan struktur hasil.</p>
+                </div>
+              </div>
+              <span class="status-badge needs" id="status-output">Perlu detail</span>
+            </div>
+            <textarea id="field-output" class="block-input" rows="3" placeholder="Contoh: 5 poin, bahasa sederhana, maksimal 2 kalimat per poin..."></textarea>
+          </article>
+        </div>
+
+        <div class="output-actions">
+          <div class="copy-mode" role="radiogroup" aria-label="Mode salin">
+            <label class="radio-pill"><input type="radio" name="copyMode" value="indro" checked /> <span>Berlabel INDRO</span></label>
+            <label class="radio-pill"><input type="radio" name="copyMode" value="utuh" /> <span>Prompt Utuh</span></label>
+          </div>
+          <div class="action-buttons">
+            <button id="saveBtn" class="btn btn-ghost" type="button">Simpan ke Riwayat</button>
+            <button id="copyBtn" class="btn btn-primary" type="button">Salin Prompt</button>
+          </div>
+        </div>
+
+        <div class="preview-wrap">
+          <div class="preview-head">
+            <label class="field-label" for="previewOutput">Preview hasil salin</label>
+            <span class="preview-note" id="previewNote">Mode: Berlabel INDRO</span>
+          </div>
+          <textarea id="previewOutput" class="preview-output" rows="10" readonly></textarea>
+        </div>
+      </section>
+    </main>
+
+    <section class="panel panel-history" aria-labelledby="history-title">
+      <div class="panel-head history-head">
+        <div>
+          <p class="panel-kicker">Riwayat Lokal</p>
+          <h2 id="history-title">Draft Tersimpan</h2>
+          <p class="panel-sub">Tersimpan di browser perangkat ini (tidak dikirim ke server).</p>
+        </div>
+        <button id="clearHistoryBtn" class="btn btn-ghost btn-small" type="button">Hapus Semua</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+
+    <footer class="footer">
+      <p><strong>INDRO</strong> = Instruction, Narrative, Data, Role, Output. Dibuat untuk merapikan ide jadi prompt yang siap pakai.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

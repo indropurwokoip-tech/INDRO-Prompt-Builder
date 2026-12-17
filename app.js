@@ -1,0 +1,627 @@
+﻿import { TEMPLATES, TEMPLATE_BY_ID, detectTemplate, BLOCK_FIELDS, PLACEHOLDER_DATA } from './templates.js';
+import { buildDraftFromNarrative, computeStatus, mergeAnswerIntoBlocks } from './extractor.js';
+import { getClarifyingQuestions, questionsToChatText, parseUserAnswers, labelFor } from './questions.js';
+import { formatIndroLabeled, formatIndroUtuh, getPreviewText } from './copy.js';
+import { loadState, saveDraft, deleteDraft, clearHistory, getDraft, setActive, formatTime } from './storage.js';
+
+// ---------- State ----------
+let appState = loadState(); // {drafts, activeId}
+let draft = createEmptyDraft();
+let autoSaveTimer = null;
+
+// ---------- Elements ----------
+const els = {
+  templateSelect: document.getElementById('templateSelect'),
+  templateBadge: document.getElementById('templateBadge'),
+  chatLog: document.getElementById('chatLog'),
+  narrativeInput: document.getElementById('narrativeInput'),
+  generateBtn: document.getElementById('generateBtn'),
+  skipQuestionsBtn: document.getElementById('skipQuestionsBtn'),
+  newDraftBtn: document.getElementById('newDraftBtn'),
+  saveBtn: document.getElementById('saveBtn'),
+  copyBtn: document.getElementById('copyBtn'),
+  clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+  historyList: document.getElementById('historyList'),
+  previewOutput: document.getElementById('previewOutput'),
+  previewNote: document.getElementById('previewNote'),
+  saveState: document.getElementById('saveState'),
+  composerLabel: document.getElementById('composerLabel'),
+  composerHint: document.getElementById('composerHint'),
+  toast: document.getElementById('toast'),
+  fields: {
+    instruction: document.getElementById('field-instruction'),
+    narrative: document.getElementById('field-narrative'),
+    data: document.getElementById('field-data'),
+    role: document.getElementById('field-role'),
+    output: document.getElementById('field-output'),
+  },
+  statuses: {
+    instruction: document.getElementById('status-instruction'),
+    narrative: document.getElementById('status-narrative'),
+    data: document.getElementById('status-data'),
+    role: document.getElementById('status-role'),
+    output: document.getElementById('status-output'),
+  },
+};
+
+function createEmptyDraft() {
+  return {
+    id: null,
+    createdAt: null,
+    updatedAt: null,
+    templateId: 'umum',
+    templateName: 'Umum',
+    sourceNarrative: '',
+    blocks: { instruction: '', narrative: '', data: '', role: '', output: '' },
+    status: { instruction: 'perlu_detail', narrative: 'perlu_detail', data: 'perlu_detail', role: 'perlu_detail', output: 'perlu_detail' },
+    chat: [],
+    pendingQuestions: [],
+    copyMode: 'indro',
+    phase: 'idle', // idle | clarify | ready
+  };
+}
+
+// ---------- Init ----------
+function init() {
+  populateTemplateSelect();
+  bindEvents();
+  loadInitialDraft();
+  renderAll();
+  if (!draft.chat.length) {
+    pushBotMessage('Ceritakan kebutuhanmu. Saya akan merangkainya jadi prompt **INDRO** yang siap ditempel ke ChatGPT, Claude, Gemini, atau AI lainnya.');
+  }
+}
+
+function populateTemplateSelect() {
+  const frag = document.createDocumentFragment();
+  // Auto option
+  const auto = document.createElement('option');
+  auto.value = '__auto__';
+  auto.textContent = 'Auto (deteksi dari narasi)';
+  frag.appendChild(auto);
+  for (const t of TEMPLATES) {
+    const opt = document.createElement('option');
+    opt.value = t.id;
+    opt.textContent = t.name;
+    frag.appendChild(opt);
+  }
+  els.templateSelect.innerHTML = '';
+  els.templateSelect.appendChild(frag);
+  els.templateSelect.value = '__auto__';
+}
+
+function bindEvents() {
+  els.generateBtn.addEventListener('click', onGenerateOrAnswer);
+  els.skipQuestionsBtn.addEventListener('click', onSkipQuestions);
+  els.newDraftBtn.addEventListener('click', onNewDraft);
+  els.saveBtn.addEventListener('click', onManualSave);
+  els.copyBtn.addEventListener('click', onCopy);
+  els.clearHistoryBtn.addEventListener('click', onClearHistory);
+
+  els.templateSelect.addEventListener('change', onTemplateChange);
+
+  els.narrativeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      onGenerateOrAnswer();
+    }
+  });
+
+  // block inputs -> live update
+  for (const field of BLOCK_FIELDS) {
+    const el = els.fields[field];
+    el.addEventListener('input', () => {
+      draft.blocks[field] = el.value;
+      draft.status = computeStatus(draft.blocks);
+      renderStatuses();
+      renderPreview();
+      markUnsaved();
+      scheduleAutoSave();
+    });
+  }
+
+  // copy mode radios
+  document.querySelectorAll('input[name="copyMode"]').forEach((r) => {
+    r.addEventListener('change', () => {
+      draft.copyMode = r.value;
+      renderPreview();
+      scheduleAutoSave();
+    });
+  });
+
+  // example chips
+  document.querySelectorAll('[data-example]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      els.narrativeInput.value = btn.getAttribute('data-example') || '';
+      els.narrativeInput.focus();
+    });
+  });
+}
+
+function loadInitialDraft() {
+  if (appState.activeId) {
+    const found = getDraft(appState, appState.activeId);
+    if (found) {
+      draft = hydrateDraft(found);
+      return;
+    }
+  }
+  // if there is any draft, load most recent
+  if (appState.drafts.length) {
+    const found = appState.drafts[0];
+    draft = hydrateDraft(found);
+    appState = setActive(appState, found.id);
+  }
+}
+
+function hydrateDraft(saved) {
+  const base = createEmptyDraft();
+  return {
+    ...base,
+    ...saved,
+    blocks: { ...base.blocks, ...(saved.blocks || {}) },
+    status: { ...base.status, ...(saved.status || {}) },
+    chat: Array.isArray(saved.chat) ? saved.chat : [],
+    pendingQuestions: Array.isArray(saved.pendingQuestions) ? saved.pendingQuestions : [],
+    phase: saved.pendingQuestions && saved.pendingQuestions.length ? 'clarify' : (saved.sourceNarrative ? 'ready' : 'idle'),
+  };
+}
+
+// ---------- Core actions ----------
+function onGenerateOrAnswer() {
+  const text = els.narrativeInput.value.trim();
+  if (!text) {
+    showToast('Tulis narasi atau jawaban dulu.');
+    els.narrativeInput.focus();
+    return;
+  }
+
+  if (draft.phase === 'clarify' && draft.pendingQuestions.length) {
+    handleClarificationAnswer(text);
+  } else {
+    handleNewNarrative(text);
+  }
+}
+
+function handleNewNarrative(narrativeText) {
+  // resolve template
+  let templateId = els.templateSelect.value;
+  let detected = false;
+  if (templateId === '__auto__') {
+    templateId = detectTemplate(narrativeText);
+    detected = true;
+  }
+  const template = TEMPLATE_BY_ID[templateId] || TEMPLATE_BY_ID['umum'];
+
+  // build draft blocks
+  const { blocks, status } = buildDraftFromNarrative(narrativeText, template);
+  draft.templateId = template.id;
+  draft.templateName = template.name;
+  draft.sourceNarrative = narrativeText;
+  draft.blocks = blocks;
+  draft.status = status;
+  draft.pendingQuestions = getClarifyingQuestions(template, status, blocks, 3);
+  draft.phase = draft.pendingQuestions.length ? 'clarify' : 'ready';
+  if (!draft.createdAt) draft.createdAt = new Date().toISOString();
+  draft.updatedAt = new Date().toISOString();
+
+  // chat
+  pushUserMessage(narrativeText);
+  const detectNote = detected ? ` (terdeteksi: ${template.name})` : '';
+  if (draft.pendingQuestions.length) {
+    const qText = questionsToChatText(draft.pendingQuestions);
+    pushBotMessage(`Draft INDRO sudah saya susun${detectNote}.`, qText);
+  } else {
+    pushBotMessage(`Draft INDRO sudah saya susun${detectNote}. Semua blok utama sudah cukup — prompt siap disalin.`);
+  }
+
+  els.narrativeInput.value = '';
+  syncTemplateUI();
+  renderAll();
+  persistDraft(true);
+  showToast('Draft INDRO berhasil dibuat.');
+}
+
+function handleClarificationAnswer(answerText) {
+  const questions = [...draft.pendingQuestions];
+  pushUserMessage(answerText);
+
+  const mappings = parseUserAnswers(answerText, questions);
+  if (!mappings.length) {
+    // fallback: append to narrative
+    draft.blocks.narrative = (draft.blocks.narrative ? draft.blocks.narrative + ' ' : '') + answerText;
+  } else {
+    for (const m of mappings) {
+      draft.blocks = mergeAnswerIntoBlocks(draft.blocks, m.field, m.answer);
+    }
+  }
+
+  draft.status = computeStatus(draft.blocks);
+  const template = TEMPLATE_BY_ID[draft.templateId] || TEMPLATE_BY_ID['umum'];
+  const nextQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+
+  // avoid infinite loop on same question set
+  const same = nextQuestions.length === questions.length && nextQuestions.every((q, i) => q.field === questions[i].field);
+  draft.pendingQuestions = same ? [] : nextQuestions;
+  draft.phase = draft.pendingQuestions.length ? 'clarify' : 'ready';
+  draft.updatedAt = new Date().toISOString();
+
+  if (draft.pendingQuestions.length) {
+    pushBotMessage('Baik, draft diperbarui.', questionsToChatText(draft.pendingQuestions));
+  } else {
+    pushBotMessage('Siap. Draft INDRO sudah diperbarui dan siap disalin. Kamu masih bisa edit bloknya sebelum copy.');
+  }
+
+  els.narrativeInput.value = '';
+  renderAll();
+  persistDraft(true);
+}
+
+function onSkipQuestions() {
+  if (!draft.pendingQuestions.length) return;
+  pushBotMessage('Oke, kita pakai draft yang ada dulu. Kamu bisa edit blok mana saja sebelum menyalin.');
+  draft.pendingQuestions = [];
+  draft.phase = draft.sourceNarrative ? 'ready' : 'idle';
+  renderComposerState();
+  persistDraft(true);
+  renderAll();
+}
+
+function onTemplateChange() {
+  const val = els.templateSelect.value;
+  if (val === '__auto__') {
+    showToast('Mode auto: template akan dipilih dari narasi berikutnya.');
+    return;
+  }
+  const template = TEMPLATE_BY_ID[val];
+  if (!template) return;
+  const prev = draft.templateName;
+  draft.templateId = template.id;
+  draft.templateName = template.name;
+
+  // if no narrative yet, just set defaults for role/output placeholders
+  if (!draft.sourceNarrative) {
+    if (!draft.blocks.role) draft.blocks.role = template.defaults.role;
+    if (!draft.blocks.output) draft.blocks.output = template.defaults.output;
+    if (!draft.blocks.data) draft.blocks.data = '';
+    draft.status = computeStatus(draft.blocks);
+  } else {
+    // re-evaluate questions for new template but keep blocks
+    if (!draft.blocks.role || draft.blocks.role.length < 8) draft.blocks.role = template.defaults.role;
+    if (!draft.blocks.output || draft.blocks.output.length < 8) draft.blocks.output = template.defaults.output;
+    draft.status = computeStatus(draft.blocks);
+    draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+    draft.phase = draft.pendingQuestions.length ? 'clarify' : 'ready';
+    pushBotMessage(`Template diubah ke **${template.name}**. Draft tetap dipertahankan, tapi saran/pertanyaan menyesuaikan template.`);
+  }
+  syncTemplateUI();
+  renderAll();
+  persistDraft(true);
+}
+
+function onNewDraft() {
+  if (hasContent(draft) && !confirm('Mulai draft baru? Draft aktif yang belum disimpan akan tetap ada di riwayat jika sudah pernah disimpan/tersimpan otomatis.')) {
+    return;
+  }
+  draft = createEmptyDraft();
+  els.templateSelect.value = '__auto__';
+  els.narrativeInput.value = '';
+  pushBotMessage('Draft baru siap. Ceritakan kebutuhanmu, nanti saya rangkai jadi prompt INDRO.');
+  renderAll();
+  showToast('Draft baru dibuat.');
+}
+
+function onManualSave() {
+  persistDraft(true);
+  showToast('Draft disimpan ke riwayat lokal.');
+}
+
+function onClearHistory() {
+  if (!appState.drafts.length) { showToast('Riwayat sudah kosong.'); return; }
+  if (!confirm('Hapus semua riwayat draft di browser ini?')) return;
+  appState = clearHistory();
+  draft.id = null;
+  renderHistory();
+  markUnsaved();
+  showToast('Riwayat dihapus.');
+}
+
+async function onCopy() {
+  const mode = getSelectedCopyMode();
+  draft.copyMode = mode;
+  const text = mode === 'utuh' ? formatIndroUtuh(draft.blocks) : formatIndroLabeled(draft.blocks);
+  if (!text || !hasContent(draft)) {
+    showToast('Belum ada isi prompt untuk disalin.');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(mode === 'utuh' ? 'Prompt utuh tersalin.' : 'Prompt INDRO tersalin.');
+  } catch {
+    // fallback
+    els.previewOutput.focus();
+    els.previewOutput.select();
+    const ok = document.execCommand('copy');
+    showToast(ok ? (mode === 'utuh' ? 'Prompt utuh tersalin.' : 'Prompt INDRO tersalin.') : 'Gagal menyalin. Salin manual dari preview.');
+  }
+  persistDraft(true);
+}
+
+// ---------- Render ----------
+function renderAll() {
+  syncTemplateUI();
+  renderFields();
+  renderStatuses();
+  renderPreview();
+  renderChat();
+  renderComposerState();
+  renderHistory();
+}
+
+function syncTemplateUI() {
+  const name = draft.templateName || (TEMPLATE_BY_ID[draft.templateId]?.name) || 'Umum';
+  els.templateBadge.textContent = `Template: ${name}`;
+  // keep select in sync when draft loaded from history
+  if (draft.templateId && TEMPLATE_BY_ID[draft.templateId]) {
+    // don't force-change if user is in auto mode and no narrative yet
+    if (draft.sourceNarrative || els.templateSelect.value !== '__auto__') {
+      els.templateSelect.value = draft.templateId;
+    }
+  }
+  // update copy mode radios
+  document.querySelectorAll('input[name="copyMode"]').forEach((r) => {
+    r.checked = r.value === (draft.copyMode || 'indro');
+  });
+}
+
+function renderFields() {
+  for (const field of BLOCK_FIELDS) {
+    const el = els.fields[field];
+    const val = draft.blocks[field] || '';
+    if (el.value !== val) el.value = val;
+  }
+}
+
+function renderStatuses() {
+  for (const field of BLOCK_FIELDS) {
+    const st = draft.status[field] || 'perlu_detail';
+    const el = els.statuses[field];
+    el.textContent = st === 'cukup' ? 'Cukup' : 'Perlu detail';
+    el.className = 'status-badge ' + (st === 'cukup' ? 'ok' : 'needs');
+  }
+}
+
+function renderPreview() {
+  const mode = getSelectedCopyMode();
+  els.previewOutput.value = getPreviewText(draft.blocks, mode);
+  els.previewNote.textContent = mode === 'utuh' ? 'Mode: Prompt Utuh' : 'Mode: Berlabel INDRO';
+}
+
+function renderChat() {
+  els.chatLog.innerHTML = '';
+  for (const msg of draft.chat) {
+    const div = document.createElement('div');
+    div.className = `msg ${msg.role === 'user' ? 'user' : 'bot'}`;
+    const label = document.createElement('span');
+    label.className = 'msg-label';
+    label.textContent = msg.role === 'user' ? 'Kamu' : 'INDRO Bot';
+    div.appendChild(label);
+    const body = document.createElement('div');
+    body.className = 'msg-body';
+    body.appendChild(renderMessageContent(msg.content));
+    div.appendChild(body);
+    els.chatLog.appendChild(div);
+  }
+  els.chatLog.scrollTop = els.chatLog.scrollHeight;
+}
+
+function renderMessageContent(text) {
+  const frag = document.createDocumentFragment();
+  const lines = String(text || '').split('\n');
+  let listEl = null;
+  const flushList = () => { if (listEl) { frag.appendChild(listEl); listEl = null; } };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const m = line.match(/^\s*(?:\d+[).]|-)\s+(.*)$/);
+    if (m) {
+      if (!listEl) { listEl = document.createElement('ul'); listEl.style.margin = '6px 0 0 18px'; listEl.style.padding = '0'; }
+      const li = document.createElement('li');
+      li.innerHTML = inlineMd(m[1]);
+      listEl.appendChild(li);
+      continue;
+    }
+    flushList();
+    if (!line.trim()) continue;
+    const p = document.createElement('p');
+    p.innerHTML = inlineMd(line);
+    frag.appendChild(p);
+  }
+  flushList();
+  if (!frag.childNodes.length) {
+    const p = document.createElement('p');
+    p.textContent = String(text || '');
+    frag.appendChild(p);
+  }
+  return frag;
+}
+
+function inlineMd(s) {
+  // escape first
+  let out = escapeHtml(s);
+  // bold **text**
+  out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // inline code `x`
+  out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return out;
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderComposerState() {
+  const clarifying = draft.phase === 'clarify' && draft.pendingQuestions.length > 0;
+  els.composerLabel.textContent = clarifying ? 'Jawaban klarifikasi' : 'Narasi / kebutuhan';
+  els.generateBtn.textContent = clarifying ? 'Kirim Jawaban' : 'Buat Draft INDRO';
+  els.skipQuestionsBtn.style.display = clarifying ? 'inline-flex' : 'none';
+  els.narrativeInput.placeholder = clarifying
+    ? 'Jawab pertanyaan di atas. Bisa nomor (1. ..., 2. ...) atau langsung jawab bebas.'
+    : 'Contoh: Saya mau bikin caption promosi kelas AI untuk UMKM pemilik warung, bahasanya sederhana, targetnya biar mau daftar.';
+  els.composerHint.textContent = clarifying
+    ? 'Tips: jawab singkat saja. Kalau mau, jawab dengan format "1. ... 2. ..."'
+    : 'Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.';
+}
+
+function renderHistory() {
+  const list = els.historyList;
+  list.innerHTML = '';
+  if (!appState.drafts.length) {
+    const empty = document.createElement('div');
+    empty.className = 'history-empty';
+    empty.textContent = 'Belum ada draft tersimpan. Draft akan tersimpan otomatis saat kamu membuat/memperbarui prompt.';
+    list.appendChild(empty);
+    return;
+  }
+  for (const item of appState.drafts) {
+    const card = document.createElement('div');
+    card.className = 'history-item' + (item.id === draft.id ? ' active' : '');
+
+    const top = document.createElement('div');
+    top.className = 'history-top';
+    const titleWrap = document.createElement('div');
+    const title = document.createElement('p');
+    title.className = 'history-title';
+    title.textContent = item.title || 'Draft INDRO';
+    titleWrap.appendChild(title);
+    const meta = document.createElement('p');
+    meta.className = 'history-meta';
+    meta.textContent = formatTime(item.updatedAt || item.createdAt);
+    titleWrap.appendChild(meta);
+    top.appendChild(titleWrap);
+    card.appendChild(top);
+
+    const badge = document.createElement('span');
+    badge.className = 'history-template';
+    badge.textContent = item.templateName || 'Umum';
+    card.appendChild(badge);
+
+    const actions = document.createElement('div');
+    actions.className = 'history-actions';
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn btn-ghost btn-mini';
+    loadBtn.textContent = 'Muat';
+    loadBtn.addEventListener('click', () => loadDraftById(item.id));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-ghost btn-mini btn-danger-text';
+    delBtn.textContent = 'Hapus';
+    delBtn.addEventListener('click', () => onDeleteDraft(item.id));
+
+    actions.appendChild(loadBtn);
+    actions.appendChild(delBtn);
+    card.appendChild(actions);
+    list.appendChild(card);
+  }
+}
+
+function loadDraftById(id) {
+  const found = getDraft(appState, id);
+  if (!found) return;
+  draft = hydrateDraft(found);
+  appState = setActive(appState, id);
+  renderAll();
+  showToast('Draft dimuat dari riwayat.');
+}
+
+function onDeleteDraft(id) {
+  if (!confirm('Hapus draft ini dari riwayat?')) return;
+  appState = deleteDraft(appState, id);
+  if (draft.id === id) {
+    draft.id = null;
+    markUnsaved();
+  }
+  renderHistory();
+  showToast('Draft dihapus.');
+}
+
+// ---------- Helpers ----------
+function pushBotMessage(...parts) {
+  const content = parts.filter(Boolean).join('\n\n');
+  draft.chat.push({ role: 'bot', content, at: new Date().toISOString() });
+  trimChat();
+}
+function pushUserMessage(content) {
+  draft.chat.push({ role: 'user', content, at: new Date().toISOString() });
+  trimChat();
+}
+function trimChat() {
+  if (draft.chat.length > 40) draft.chat = draft.chat.slice(-40);
+}
+
+function getSelectedCopyMode() {
+  const checked = document.querySelector('input[name="copyMode"]:checked');
+  return checked ? checked.value : (draft.copyMode || 'indro');
+}
+
+function hasContent(d) {
+  return Boolean((d.sourceNarrative && d.sourceNarrative.trim()) || BLOCK_FIELDS.some((f) => (d.blocks[f] || '').trim()));
+}
+
+function markUnsaved() {
+  els.saveState.textContent = 'Perubahan belum disimpan';
+  els.saveState.classList.remove('saved');
+}
+
+function markSaved() {
+  els.saveState.textContent = 'Tersimpan lokal';
+  els.saveState.classList.add('saved');
+}
+
+function scheduleAutoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => {
+    if (hasContent(draft)) persistDraft(false);
+  }, 700);
+}
+
+function persistDraft(showState) {
+  if (!hasContent(draft)) return;
+  draft.updatedAt = new Date().toISOString();
+  if (!draft.createdAt) draft.createdAt = draft.updatedAt;
+  const res = saveDraft(appState, {
+    id: draft.id,
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+    templateId: draft.templateId,
+    templateName: draft.templateName,
+    sourceNarrative: draft.sourceNarrative,
+    blocks: draft.blocks,
+    status: draft.status,
+    chat: draft.chat,
+    pendingQuestions: draft.pendingQuestions,
+    copyMode: getSelectedCopyMode(),
+  });
+  appState = res.state;
+  draft.id = res.draft.id;
+  draft.createdAt = res.draft.createdAt;
+  markSaved();
+  renderHistory();
+}
+
+let toastTimer = null;
+function showToast(message) {
+  els.toast.textContent = message;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 1800);
+}
+
+// ---------- Start ----------
+init();
