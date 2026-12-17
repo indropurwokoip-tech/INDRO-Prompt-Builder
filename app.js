@@ -2,7 +2,7 @@
 import { buildDraftFromNarrative, computeStatus, mergeAnswerIntoBlocks } from './extractor.js';
 import { getClarifyingQuestions, questionsToChatText, parseUserAnswers, labelFor } from './questions.js';
 import { formatIndroLabeled, formatIndroUtuh, getPreviewText } from './copy.js';
-import { loadState, saveDraft, deleteDraft, clearHistory, getDraft, setActive, formatTime } from './storage.js';
+import { loadState, saveDraft, deleteDraft, clearHistory, replaceState, getDraft, setActive, formatTime } from './storage.js';
 
 // ---------- State ----------
 let appState = loadState(); // {drafts, activeId}
@@ -17,10 +17,15 @@ const els = {
   narrativeInput: document.getElementById('narrativeInput'),
   generateBtn: document.getElementById('generateBtn'),
   skipQuestionsBtn: document.getElementById('skipQuestionsBtn'),
+  exampleAnswerBtn: document.getElementById('exampleAnswerBtn'),
   newDraftBtn: document.getElementById('newDraftBtn'),
   saveBtn: document.getElementById('saveBtn'),
   copyBtn: document.getElementById('copyBtn'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+  resetBlocksBtn: document.getElementById('resetBlocksBtn'),
+  exportHistoryBtn: document.getElementById('exportHistoryBtn'),
+  importHistoryBtn: document.getElementById('importHistoryBtn'),
+  importHistoryInput: document.getElementById('importHistoryInput'),
   historyList: document.getElementById('historyList'),
   previewOutput: document.getElementById('previewOutput'),
   previewNote: document.getElementById('previewNote'),
@@ -93,10 +98,20 @@ function populateTemplateSelect() {
 function bindEvents() {
   els.generateBtn.addEventListener('click', onGenerateOrAnswer);
   els.skipQuestionsBtn.addEventListener('click', onSkipQuestions);
+  els.exampleAnswerBtn.addEventListener('click', onFillExampleAnswers);
   els.newDraftBtn.addEventListener('click', onNewDraft);
   els.saveBtn.addEventListener('click', onManualSave);
   els.copyBtn.addEventListener('click', onCopy);
   els.clearHistoryBtn.addEventListener('click', onClearHistory);
+  els.resetBlocksBtn.addEventListener('click', onResetBlocks);
+  els.exportHistoryBtn.addEventListener('click', onExportHistory);
+  els.importHistoryBtn.addEventListener('click', () => els.importHistoryInput.click());
+  els.importHistoryInput.addEventListener('change', onImportHistoryFile);
+
+  // per-block reset buttons
+  document.querySelectorAll('[data-reset-field]').forEach((btn) => {
+    btn.addEventListener('click', () => onResetField(btn.getAttribute('data-reset-field')));
+  });
 
   els.templateSelect.addEventListener('change', onTemplateChange);
 
@@ -267,6 +282,25 @@ function onSkipQuestions() {
   renderAll();
 }
 
+function onFillExampleAnswers() {
+  if (!draft.pendingQuestions.length) return;
+  const exampleByField = {
+    instruction: 'Buatkan materi promosi yang jelas dan persuasif sesuai kebutuhan saya.',
+    narrative: 'Target audiens saya pemula/UMKM. Tujuannya agar mereka paham dan tertarik mengambil tindakan.',
+    data: 'Nama produk/jasa: [isi], keunggulan: [isi], harga/promo: [isi], CTA/link/kontak: [isi].',
+    role: 'Bertindak sebagai praktisi yang komunikatif dan memahami kebutuhan audiens.',
+    output: 'Format poin-poin, bahasa sederhana, ringkas, dan siap dipakai.',
+  };
+  const lines = draft.pendingQuestions.map((q, i) => {
+    const v = exampleByField[q.field] || 'Isi sesuai kebutuhanmu.';
+    return `${i + 1}. ${v}`;
+  });
+  els.narrativeInput.value = lines.join('\n');
+  els.narrativeInput.focus();
+  els.narrativeInput.setSelectionRange(els.narrativeInput.value.length, els.narrativeInput.value.length);
+  showToast('Contoh jawaban dimasukkan. Silakan edit dulu.');
+}
+
 function onTemplateChange() {
   const val = els.templateSelect.value;
   if (val === '__auto__') {
@@ -275,7 +309,6 @@ function onTemplateChange() {
   }
   const template = TEMPLATE_BY_ID[val];
   if (!template) return;
-  const prev = draft.templateName;
   draft.templateId = template.id;
   draft.templateName = template.name;
 
@@ -283,7 +316,6 @@ function onTemplateChange() {
   if (!draft.sourceNarrative) {
     if (!draft.blocks.role) draft.blocks.role = template.defaults.role;
     if (!draft.blocks.output) draft.blocks.output = template.defaults.output;
-    if (!draft.blocks.data) draft.blocks.data = '';
     draft.status = computeStatus(draft.blocks);
   } else {
     // re-evaluate questions for new template but keep blocks
@@ -314,6 +346,112 @@ function onNewDraft() {
 function onManualSave() {
   persistDraft(true);
   showToast('Draft disimpan ke riwayat lokal.');
+}
+
+function onResetBlocks() {
+  if (!hasContent(draft)) { showToast('Draft masih kosong.'); return; }
+  if (!confirm('Reset semua blok INDRO pada draft aktif? Narasi/chat tetap ada.')) return;
+  const template = TEMPLATE_BY_ID[draft.templateId] || TEMPLATE_BY_ID['umum'];
+  draft.blocks = {
+    instruction: '',
+    narrative: '',
+    data: '',
+    role: template?.defaults?.role || '',
+    output: template?.defaults?.output || '',
+  };
+  draft.status = computeStatus(draft.blocks);
+  draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+  draft.phase = draft.pendingQuestions.length ? 'clarify' : (draft.sourceNarrative ? 'ready' : 'idle');
+  renderAll();
+  persistDraft(true);
+  showToast('Blok INDRO direset.');
+}
+
+function onResetField(field) {
+  if (!field || !(field in draft.blocks)) return;
+  const template = TEMPLATE_BY_ID[draft.templateId] || TEMPLATE_BY_ID['umum'];
+  if (field === 'role') draft.blocks.role = template?.defaults?.role || '';
+  else if (field === 'output') draft.blocks.output = template?.defaults?.output || '';
+  else draft.blocks[field] = '';
+  draft.status = computeStatus(draft.blocks);
+  draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+  draft.phase = draft.pendingQuestions.length ? 'clarify' : (draft.sourceNarrative ? 'ready' : 'idle');
+  renderAll();
+  persistDraft(true);
+  showToast(`Blok ${labelFor(field)} direset.`);
+}
+
+function onExportHistory() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    app: 'indro-prompt-builder',
+    version: 1,
+    activeId: appState.activeId || null,
+    drafts: appState.drafts || [],
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  a.href = url;
+  a.download = `indro-prompt-history-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Riwayat diekspor ke file JSON.');
+}
+
+async function onImportHistoryFile(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.drafts) ? parsed.drafts : null);
+    if (!incoming) throw new Error('Format JSON tidak dikenali (harus array draft atau object {drafts: [...]})');
+
+    const map = new Map((appState.drafts || []).map((d) => [d.id, d]));
+    let imported = 0;
+    for (const item of incoming) {
+      if (!item || typeof item !== 'object') continue;
+      const id = item.id || ('imp_' + Math.random().toString(36).slice(2, 10));
+      const normalized = {
+        id,
+        createdAt: item.createdAt || new Date().toISOString(),
+        updatedAt: item.updatedAt || item.createdAt || new Date().toISOString(),
+        templateId: item.templateId || 'umum',
+        templateName: item.templateName || (TEMPLATE_BY_ID[item.templateId]?.name) || 'Umum',
+        sourceNarrative: item.sourceNarrative || '',
+        blocks: {
+          instruction: item.blocks?.instruction || '',
+          narrative: item.blocks?.narrative || '',
+          data: item.blocks?.data || '',
+          role: item.blocks?.role || '',
+          output: item.blocks?.output || '',
+        },
+        status: item.status || {},
+        chat: Array.isArray(item.chat) ? item.chat.slice(-30) : [],
+        pendingQuestions: Array.isArray(item.pendingQuestions) ? item.pendingQuestions : [],
+        copyMode: item.copyMode === 'utuh' ? 'utuh' : 'indro',
+        title: item.title || (item.blocks?.instruction || item.sourceNarrative || 'Draft INDRO').toString().slice(0, 60),
+      };
+      const existing = map.get(id);
+      if (!existing || (normalized.updatedAt || '') >= (existing.updatedAt || '')) {
+        map.set(id, { ...existing, ...normalized });
+      }
+      imported++;
+    }
+
+    const merged = Array.from(map.values()).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')).slice(0, 50);
+    appState = replaceState({ drafts: merged, activeId: appState.activeId || merged[0]?.id || null });
+    renderHistory();
+    showToast(`Impor selesai. ${imported} draft diproses.`);
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal impor JSON: ' + (err?.message || 'format tidak valid'));
+  }
 }
 
 function onClearHistory() {
@@ -469,11 +607,12 @@ function renderComposerState() {
   els.composerLabel.textContent = clarifying ? 'Jawaban klarifikasi' : 'Narasi / kebutuhan';
   els.generateBtn.textContent = clarifying ? 'Kirim Jawaban' : 'Buat Draft INDRO';
   els.skipQuestionsBtn.style.display = clarifying ? 'inline-flex' : 'none';
+  els.exampleAnswerBtn.style.display = clarifying ? 'inline-flex' : 'none';
   els.narrativeInput.placeholder = clarifying
     ? 'Jawab pertanyaan di atas. Bisa nomor (1. ..., 2. ...) atau langsung jawab bebas.'
     : 'Contoh: Saya mau bikin caption promosi kelas AI untuk UMKM pemilik warung, bahasanya sederhana, targetnya biar mau daftar.';
   els.composerHint.textContent = clarifying
-    ? 'Tips: jawab singkat saja. Kalau mau, jawab dengan format "1. ... 2. ..."'
+    ? 'Tips: jawab singkat saja. Bisa format "1. ... 2. ..." atau klik "Isi contoh jawaban" lalu edit.'
     : 'Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.';
 }
 

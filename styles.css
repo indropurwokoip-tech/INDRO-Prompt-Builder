@@ -426,6 +426,34 @@ button { cursor: pointer; }
   gap: 10px;
   margin-bottom: 10px;
 }
+.block-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.btn-icon-reset {
+  border: 1px solid #e3ddd1;
+  background: #fbf8f2;
+  color: #7a7f7a;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 8px;
+  line-height: 1;
+  transition: all var(--transition);
+}
+.btn-icon-reset:hover {
+  color: #5b5f5b;
+  border-color: #d5cdbf;
+  background: #f3eee6;
+}
+.history-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 .block-title {
   display: flex;
   gap: 10px;

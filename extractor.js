@@ -104,22 +104,34 @@ function extractInstruction(text, template) {
   const intent = raw.match(/^(?:saya|aku|kami|kita)\s+(?:mau|ingin|pengen|butuh|perlu)\s+(.+)$/i);
   if (intent) {
     let goal = cleanText(intent[1]).replace(/[.?!]+$/, '');
-    const lowerGoal = goal.toLowerCase();
-    if (/^bikin\b/i.test(goal)) {
-      goal = 'Buatkan ' + goal.replace(/^bikin\b\s*/i, '');
-    } else if (/^buat\b/i.test(goal) && !/^buatkan\b/i.test(goal)) {
-      goal = 'Buatkan ' + goal.replace(/^buat\b\s*/i, '');
+    // If multiple clauses, keep the main action clause as instruction.
+    const sentenceParts = goal.split(/(?<=[.!?])\s+|\.\s+/).map((x) => cleanText(x)).filter(Boolean);
+    let core = sentenceParts[0] || goal;
+    // Split off style/constraint tails into narrative/output.
+    const tailSplit = core.split(/\s+(?:dengan gaya|dengan bahasa|dengan nada|menggunakan gaya|menggunakan bahasa|pakai gaya|pakai bahasa)\s+/i);
+    core = cleanText(tailSplit[0] || core);
+    // If still very long, prefer first clause before comma.
+    if (core.length > 160) {
+      const commaParts = core.split(/,\s+/);
+      if (commaParts.length > 1) core = commaParts[0];
+    }
+    let out = core;
+    const lowerGoal = out.toLowerCase();
+    if (/^bikin\b/i.test(out)) {
+      out = 'Buatkan ' + out.replace(/^bikin\b\s*/i, '');
+    } else if (/^buat\b/i.test(out) && !/^buatkan\b/i.test(out)) {
+      out = 'Buatkan ' + out.replace(/^buat\b\s*/i, '');
     } else if (verbRe.test(lowerGoal.split(/\s+/).slice(0, 2).join(' '))) {
-      return goal.charAt(0).toUpperCase() + goal.slice(1);
+      out = out.charAt(0).toUpperCase() + out.slice(1);
     } else {
       let usePrefix = template?.defaults?.instructionPrefix || 'Buatkan';
-      if (/^(konten|caption|postingan|naskah|skrip|materi|prompt|rencana|draft|ide|daftar|teks)/i.test(goal)) usePrefix = 'Buatkan';
-      if (/^(analisis|ringkasan|rangkuman|evaluasi)/i.test(goal)) usePrefix = 'Lakukan';
-      if (/^penjelasan\b/i.test(goal)) usePrefix = 'Buatkan';
-      goal = `${usePrefix} ${goal}`;
+      if (/^(konten|caption|postingan|naskah|skrip|materi|prompt|rencana|draft|ide|daftar|teks)\b/i.test(out)) usePrefix = 'Buatkan';
+      if (/^(analisis|ringkasan|rangkuman|evaluasi)\b/i.test(out)) usePrefix = 'Lakukan';
+      if (/^penjelasan\b/i.test(out)) usePrefix = 'Buatkan';
+      out = `${usePrefix} ${out}`;
     }
-    const instruction = goal.replace(/\s+/g, ' ').trim();
-    return instruction.charAt(0).toUpperCase() + instruction.slice(1);
+    out = out.replace(/\s+/g, ' ').trim();
+    return out.charAt(0).toUpperCase() + out.slice(1);
   }
 
   const short = raw.length > 160 ? raw.slice(0, 160).trim() + '...' : raw;
@@ -128,14 +140,74 @@ function extractInstruction(text, template) {
   return `${prefix} ${short.charAt(0).toLowerCase()}${short.slice(1)}`.replace(/\s+\.\.\.$/, '...');
 }
 
-function extractNarrative(text) {
+function extractNarrative(text, instructionText = '') {
   const sentences = splitSentences(text);
   if (!sentences.length) return '';
-  // keep context-like sentences, but if none flagged keep the original (trimmed)
-  const contextCues = ['untuk', 'target', 'audiens', 'supaya', 'agar', 'tujuan', 'karena', 'karna', 'saat', 'lagi', 'sedang', 'dalam rangka', 'buat', 'bagi', 'ke ', 'kepada', 'saya', 'aku', 'kami', 'usaha', 'bisnis', 'kelas', 'sekolah', 'perusahaan'];
-  const picked = sentences.filter((s) => contextCues.some((c) => s.toLowerCase().includes(c)));
-  const chosen = (picked.length ? picked : sentences).slice(0, 4);
-  return cleanText(chosen.join(' '));
+
+  const instructionNorm = cleanText(instructionText).toLowerCase();
+  const contextCues = ['untuk', 'target', 'audiens', 'supaya', 'agar', 'tujuan', 'karena', 'karna', 'saat ini', 'sedang', 'dalam rangka', 'bagi', 'kepada', 'saya', 'aku', 'kami', 'kita', 'usaha', 'bisnis', 'kelas', 'sekolah', 'perusahaan', 'pemilik', 'pelanggan', 'customer', 'tim', 'karyawan', 'mahasiswa', 'siswa', 'umkm', 'warung', 'toko', 'komunitas', 'organisasi', 'brand', 'produk'];
+  const toneCues = ['bahasa', 'gaya', 'nada', 'sederhana', 'formal', 'santai', 'ramah', 'lucu', 'persuasif', 'tegas', 'profesional', 'mudah dipahami', 'mengajak', 'ringan', 'akrab', 'hangat', 'singkat', 'jelas'];
+
+  const picked = [];
+  for (const s0 of sentences) {
+    const s = cleanText(s0);
+    const lower = s.toLowerCase();
+    const isInstructionLike = /^(buatkan|buat|tuliskan|tulis|rangkum|analisis|jelaskan|susun|berikan|idekan|bantu|carikan|kembangkan)\b/i.test(s)
+      || /^(saya|aku|kami|kita)\s+(mau|ingin|pengen|butuh|perlu)\b/i.test(s);
+    const hasTone = toneCues.some((c) => lower.includes(c));
+    const hasContext = contextCues.some((c) => lower.includes(c));
+
+    if (hasTone && !isInstructionLike && !/^(buatkan|buat|tuliskan|tulis)\b/i.test(s)) {
+      picked.push(s.replace(/^Bahasanya\b/i, 'Gaya bahasa'));
+      continue;
+    }
+
+    if (isInstructionLike) {
+      // Pull useful context tail from instruction-like sentence. Prefer the
+      // last marker that actually points to an audience, so "untuk promosi ... bagi pemilik warung"
+      // becomes "pemilik warung" instead of repeating the instruction.
+      const markerRe = /\b(?:untuk|bagi|kepada|ke)\s+([^,;]+?)(?=\s+\b(?:untuk|bagi|kepada|ke)\b|[,;]|$)/gi;
+      const candidates = Array.from(s.matchAll(markerRe), (m) => cleanText(m[1]));
+      const audienceRe = /\b(pemilik|warung|umkm|siswa|mahasiswa|pelanggan|customer|tim|karyawan|anak|pemula|kelas|komunitas|toko|bisnis|perusahaan|audiens|target|pengguna|owner|founder|guru|dosen|ibu rumah tangga)\b/i;
+      const purposeRe = /\b(promosi|edukasi|belajar|menarik|minat|meningkatkan|mengurangi|evaluasi|mengenalkan|menjelaskan|mengajak|supaya|agar|tujuan)\b/i;
+      let tail = candidates.filter((c) => audienceRe.test(c)).pop() || candidates.find((c) => purposeRe.test(c)) || candidates[0] || '';
+      tail = tail.replace(/^(?:dan|serta)\s+/i, '').trim();
+      if (tail) {
+        const normTail = tail.toLowerCase();
+        const looksUseful = audienceRe.test(tail) || purposeRe.test(tail) || tail.length <= 90;
+        if (looksUseful && !(instructionNorm && instructionNorm.includes(normTail) && normTail.length > 50)) {
+          if (audienceRe.test(tail)) {
+            tail = 'Target audiens/konteks: ' + tail.charAt(0).toLowerCase() + tail.slice(1);
+          } else {
+            tail = 'Konteks: ' + tail.charAt(0).toLowerCase() + tail.slice(1);
+          }
+          picked.push(tail);
+        }
+      }
+      continue;
+    }
+
+    if (hasContext || hasTone) picked.push(s);
+  }
+
+  // fallback: use non-duplicate sentences
+  let finalPick = picked.filter(Boolean);
+  if (!finalPick.length) {
+    finalPick = sentences.filter((s) => cleanText(s).toLowerCase() !== instructionNorm);
+  }
+  if (!finalPick.length) finalPick = sentences;
+
+  // de-dup and clean
+  const seen = new Set();
+  finalPick = finalPick.map((s) => cleanText(s)).filter((s) => {
+    const k = s.toLowerCase();
+    if (!s || seen.has(k)) return false;
+    seen.add(k);
+    if (instructionNorm && k === instructionNorm) return false;
+    return true;
+  }).slice(0, 4);
+
+  return cleanText(finalPick.join('. ').replace(/\.\./g, '.'));
 }
 
 function suggestRole(template, text) {
@@ -210,7 +282,7 @@ export function computeStatus(blocks) {
 export function buildDraftFromNarrative(narrativeText, template) {
   const text = cleanText(narrativeText);
   const instruction = extractInstruction(text, template);
-  const narrative = extractNarrative(text);
+  const narrative = extractNarrative(text, instruction);
   const dataPieces = extractDataPieces(text);
   const data = dataPieces.length ? dataPieces.join('; ') : '(tambahkan data/batasan penting jika ada)';
   const role = suggestRole(template, text);
@@ -226,9 +298,15 @@ export function mergeAnswerIntoBlocks(blocks, field, answer) {
   if (!a) return { ...blocks };
   const next = { ...blocks };
   if (field === 'data') {
+    const noData = /^(tidak ada( data)?( khusus)?|tidak perlu data|none|n\/a|-)\.?$/i.test(a);
     const current = cleanText(next.data);
-    if (!current || current === '(tambahkan data/batasan penting jika ada)') next.data = a;
-    else if (!current.toLowerCase().includes(a.toLowerCase())) next.data = current + '; ' + a;
+    if (noData) {
+      next.data = 'Tidak ada data khusus.';
+    } else if (!current || current === '(tambahkan data/batasan penting jika ada)') {
+      next.data = a;
+    } else if (!current.toLowerCase().includes(a.toLowerCase())) {
+      next.data = current + '; ' + a;
+    }
   } else if (field === 'instruction') {
     next.instruction = a;
   } else if (field === 'output') {

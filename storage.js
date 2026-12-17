@@ -76,6 +76,15 @@ export function clearHistory() {
   return next;
 }
 
+export function replaceState(state) {
+  const next = {
+    drafts: (state?.drafts || []).slice(0, MAX_HISTORY),
+    activeId: state?.activeId || null,
+  };
+  persist(next);
+  return next;
+}
+
 export function getDraft(state, id) {
   return (state.drafts || []).find((d) => d.id === id) || null;
 }

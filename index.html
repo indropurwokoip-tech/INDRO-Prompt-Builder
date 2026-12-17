@@ -57,6 +57,7 @@
           <div class="composer-foot">
             <p class="hint" id="composerHint">Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.</p>
             <div class="composer-actions">
+              <button id="exampleAnswerBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Isi contoh jawaban</button>
               <button id="skipQuestionsBtn" class="btn btn-ghost btn-small" type="button" style="display:none">Lewati, pakai draft dulu</button>
               <button id="generateBtn" class="btn btn-primary" type="button">Buat Draft INDRO</button>
             </div>
@@ -95,7 +96,10 @@
                   <p class="block-desc">Perintah inti yang harus dikerjakan AI.</p>
                 </div>
               </div>
-              <span class="status-badge needs" id="status-instruction">Perlu detail</span>
+              <div class="block-head-right">
+                <span class="status-badge needs" id="status-instruction">Perlu detail</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="instruction" title="Reset blok ini" aria-label="Reset blok instruction">Reset</button>
+              </div>
             </div>
             <textarea id="field-instruction" class="block-input" rows="3" placeholder="Contoh: Buatkan 5 caption promosi untuk..."></textarea>
           </article>
@@ -109,7 +113,10 @@
                   <p class="block-desc">Konteks, audiens, tujuan, dan situasi.</p>
                 </div>
               </div>
-              <span class="status-badge needs" id="status-narrative">Perlu detail</span>
+              <div class="block-head-right">
+                <span class="status-badge needs" id="status-narrative">Perlu detail</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="narrative" title="Reset blok ini" aria-label="Reset blok narrative">Reset</button>
+              </div>
             </div>
             <textarea id="field-narrative" class="block-input" rows="3" placeholder="Contoh: Target audiens pemilik warung, tujuan ajak ikut kelas..."></textarea>
           </article>
@@ -123,7 +130,10 @@
                   <p class="block-desc">Fakta, batasan, angka, contoh, atau info wajib.</p>
                 </div>
               </div>
-              <span class="status-badge needs" id="status-data">Perlu detail</span>
+              <div class="block-head-right">
+                <span class="status-badge needs" id="status-data">Perlu detail</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="data" title="Reset blok ini" aria-label="Reset blok data">Reset</button>
+              </div>
             </div>
             <textarea id="field-data" class="block-input" rows="3" placeholder="Contoh: Nama kelas..., harga..., jadwal..., link daftar..."></textarea>
           </article>
@@ -137,7 +147,10 @@
                   <p class="block-desc">Peran yang harus dimainkan AI.</p>
                 </div>
               </div>
-              <span class="status-badge needs" id="status-role">Perlu detail</span>
+              <div class="block-head-right">
+                <span class="status-badge needs" id="status-role">Perlu detail</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="role" title="Reset blok ini" aria-label="Reset blok role">Reset</button>
+              </div>
             </div>
             <textarea id="field-role" class="block-input" rows="2" placeholder="Contoh: Bertindak sebagai copywriter media sosial..."></textarea>
           </article>
@@ -151,7 +164,10 @@
                   <p class="block-desc">Format, panjang, gaya, dan struktur hasil.</p>
                 </div>
               </div>
-              <span class="status-badge needs" id="status-output">Perlu detail</span>
+              <div class="block-head-right">
+                <span class="status-badge needs" id="status-output">Perlu detail</span>
+                <button type="button" class="btn-icon-reset" data-reset-field="output" title="Reset blok ini" aria-label="Reset blok output">Reset</button>
+              </div>
             </div>
             <textarea id="field-output" class="block-input" rows="3" placeholder="Contoh: 5 poin, bahasa sederhana, maksimal 2 kalimat per poin..."></textarea>
           </article>
@@ -163,6 +179,7 @@
             <label class="radio-pill"><input type="radio" name="copyMode" value="utuh" /> <span>Prompt Utuh</span></label>
           </div>
           <div class="action-buttons">
+            <button id="resetBlocksBtn" class="btn btn-ghost" type="button" title="Kosongkan semua blok INDRO">Reset Blok</button>
             <button id="saveBtn" class="btn btn-ghost" type="button">Simpan ke Riwayat</button>
             <button id="copyBtn" class="btn btn-primary" type="button">Salin Prompt</button>
           </div>
@@ -185,7 +202,12 @@
           <h2 id="history-title">Draft Tersimpan</h2>
           <p class="panel-sub">Tersimpan di browser perangkat ini (tidak dikirim ke server).</p>
         </div>
-        <button id="clearHistoryBtn" class="btn btn-ghost btn-small" type="button">Hapus Semua</button>
+        <div class="history-tools">
+          <button id="exportHistoryBtn" class="btn btn-ghost btn-small" type="button">Ekspor JSON</button>
+          <button id="importHistoryBtn" class="btn btn-ghost btn-small" type="button">Impor JSON</button>
+          <button id="clearHistoryBtn" class="btn btn-ghost btn-small" type="button">Hapus Semua</button>
+          <input id="importHistoryInput" type="file" accept="application/json,.json" hidden />
+        </div>
       </div>
       <div id="historyList" class="history-list"></div>
     </section>
