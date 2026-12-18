@@ -46,6 +46,9 @@ const els = {
   expandBlocksBtn: document.getElementById('expandBlocksBtn'),
   collapseBlocksBtn: document.getElementById('collapseBlocksBtn'),
   draftPanel: document.getElementById('draftPanel'),
+  completenessPill: document.getElementById('completenessPill'),
+  mobileCopyBar: document.getElementById('mobileCopyBar'),
+  copyBtnMobile: document.getElementById('copyBtnMobile'),
   fields: {
     instruction: document.getElementById('field-instruction'),
     narrative: document.getElementById('field-narrative'),
@@ -212,6 +215,7 @@ function bindEvents() {
   els.newDraftBtn.addEventListener('click', onNewDraft);
   els.saveBtn.addEventListener('click', onManualSave);
   els.copyBtn.addEventListener('click', onCopy);
+  if (els.copyBtnMobile) els.copyBtnMobile.addEventListener('click', onCopy);
   els.clearHistoryBtn.addEventListener('click', onClearHistory);
   els.resetBlocksBtn.addEventListener('click', onResetBlocks);
   els.exportHistoryBtn.addEventListener('click', onExportHistory);
@@ -467,7 +471,9 @@ function onTemplateChange() {
   }
   syncTemplateUI();
   renderAll();
-  persistDraft(true);
+  // Prefilling template defaults (e.g. a card click) is not a draft yet:
+  // only persist once the user has actually written something.
+  if (hasMeaningfulDraft()) persistDraft(true);
 }
 
 function onNewDraft() {
@@ -483,6 +489,10 @@ function onNewDraft() {
 }
 
 function onManualSave() {
+  if (!hasContent(draft)) {
+    showToast('Belum ada isi draft untuk disimpan.');
+    return;
+  }
   persistDraft(true);
   showToast('Draft disimpan ke riwayat lokal.');
 }
@@ -664,11 +674,17 @@ function renderFields() {
 }
 
 function renderStatuses() {
+  let okCount = 0;
   for (const field of BLOCK_FIELDS) {
     const st = draft.status[field] || 'perlu_detail';
     const el = els.statuses[field];
     el.textContent = st === 'cukup' ? 'Cukup' : 'Perlu detail';
     el.className = 'status-badge ' + (st === 'cukup' ? 'ok' : 'needs');
+    if (st === 'cukup') okCount += 1;
+  }
+  if (els.completenessPill) {
+    els.completenessPill.textContent = `${okCount}/${BLOCK_FIELDS.length} blok cukup`;
+    els.completenessPill.classList.toggle('is-complete', okCount === BLOCK_FIELDS.length);
   }
 }
 
@@ -755,8 +771,8 @@ function renderComposerState() {
     ? 'Jawab singkat di sini. Bisa nomor (1. ..., 2. ...) atau langsung jawab bebas.'
     : 'Contoh: Saya mau bikin caption promosi kelas AI untuk UMKM pemilik warung, bahasanya sederhana, targetnya biar mau daftar.';
   els.composerHint.textContent = clarifying
-    ? 'Tips: jawab singkat saja. Bisa format "1. ... 2. ..." atau klik "Isi contoh jawaban" lalu edit.'
-    : 'Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan.';
+    ? 'Tips: jawab singkat saja. Bisa format "1. ... 2. ..." atau klik "Isi contoh jawaban" lalu edit. Ctrl+Enter untuk mengirim.'
+    : 'Tips: sebutkan tujuan, audiens, data/batasan, dan bentuk hasil yang diinginkan. Ctrl+Enter untuk membuat draft.';
   syncClarifyBanner();
 }
 
@@ -881,8 +897,7 @@ function setBlockOpen(field, open) {
 function syncWizardPanel() {
   if (!els.draftPanel) return;
   const wizard = getCurrentMode() === 'wizard';
-  const hasDraft = Boolean(draft.sourceNarrative || BLOCK_FIELDS.some((f) => (draft.blocks[f] || '').trim()));
-  els.draftPanel.setAttribute('hidden-panel', String(wizard && !hasDraft));
+  els.draftPanel.setAttribute('hidden-panel', String(wizard && !hasMeaningfulDraft()));
 }
 
 function applyMode(mode, persist = true) {
@@ -945,7 +960,9 @@ function syncClarifyBanner() {
 }
 
 function syncStepState() {
-  const hasDraft = Boolean(draft.sourceNarrative || draft.id || BLOCK_FIELDS.some((f) => (draft.blocks[f] || '').trim()));
+  const hasDraft = hasMeaningfulDraft();
+  if (els.mobileCopyBar) els.mobileCopyBar.classList.toggle('show', hasDraft);
+  document.body.classList.toggle('has-mobile-copy', hasDraft);
   const ready = hasDraft && draft.phase !== 'clarify';
   const items = document.querySelectorAll('.step-item');
   items.forEach((el) => {
@@ -984,6 +1001,18 @@ function getSelectedCopyMode() {
 
 function hasContent(d) {
   return Boolean((d.sourceNarrative && d.sourceNarrative.trim()) || BLOCK_FIELDS.some((f) => (d.blocks[f] || '').trim()));
+}
+
+// A draft counts as "started" only once the user wrote something real.
+// Template defaults alone (role/output prefilled on card click) must not
+// create history entries, advance the step bar, or reveal the wizard panel.
+function hasMeaningfulDraft() {
+  return Boolean(
+    (draft.sourceNarrative && draft.sourceNarrative.trim()) ||
+    (draft.blocks.instruction || '').trim() ||
+    (draft.blocks.narrative || '').trim() ||
+    (draft.blocks.data || '').trim()
+  );
 }
 
 function markUnsaved() {

@@ -13,7 +13,8 @@ Web app sederhana untuk mengubah narasi/skenario menjadi prompt terstruktur deng
 - Draft INDRO otomatis (heuristik + template, tanpa API key)
 - Deteksi template otomatis + bisa diganti manual
 - Kartu template visual (ikon + deskripsi + contoh sekali klik), tersinkron dengan dropdown template
-- Status tiap blok: `Cukup` / `Perlu detail`
+- Status tiap blok: `Cukup` / `Perlu detail`, plus indikator kelengkapan `x/5 blok cukup`
+- Tombol Salin melayang di layar kecil/mobile begitu draft bermakna pertama dibuat (klik kartu template saja tidak membuat entri riwayat)
 - Maks. 3 pertanyaan klarifikasi per putaran (Mode Wizard: 1 per giliran), dengan banner klarifikasi yang jelas
 - Edit manual 5 blok INDRO (blok inti I/D/O dibuka, N/R bisa diringkas)
 - Reset per blok atau reset semua blok

@@ -120,6 +120,7 @@
           </div>
           <div class="draft-meta">
             <span class="pill" id="templateBadge">Template: Umum</span>
+            <span class="pill pill-completeness" id="completenessPill">0/5 blok cukup</span>
             <span class="save-state" id="saveState">Belum disimpan</span>
           </div>
         </div>
@@ -313,6 +314,11 @@
     <footer class="footer">
       <p><strong>INDRO</strong> = Instruction, Narrative, Data, Role, Output. Dibuat untuk merapikan ide jadi prompt yang siap pakai.</p>
     </footer>
+  </div>
+
+  <div class="mobile-copy-bar" id="mobileCopyBar">
+    <span class="mobile-copy-label">Prompt siap disalin</span>
+    <button id="copyBtnMobile" class="btn btn-primary btn-copy" type="button"><span class="btn-copy-icon" aria-hidden="true">⧉</span> Salin Prompt</button>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
