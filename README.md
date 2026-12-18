@@ -24,7 +24,7 @@ Web app sederhana untuk mengubah narasi/skenario menjadi prompt terstruktur deng
 - Indikator 3 langkah (tulis → cek draft → salin)
 - Mode Cak IP sebagai satu-satunya mode (tanya-jawab satu per satu, panel draft muncul setelah draft dibuat)
 - Satu laman mengalir di semua ukuran layar: panel kiri/kanan berdampingan di desktop dengan satu scroll halaman (tanpa panel sticky/scroll internal), bertumpuk di layar kecil
-- Tema terang/gelap + tipografi Manrope
+- Tema gelap sebagai default pengguna baru (pilihan terang/gelap lewat tombol tema tetap diingat) + tipografi Manrope
 - Riwayat lokal di browser (localStorage), tersembunyi dalam panel ringkas
 - Ekspor / impor riwayat sebagai file JSON
 - Siap deploy sebagai situs statis (GitHub Pages)

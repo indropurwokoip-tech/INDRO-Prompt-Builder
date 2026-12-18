@@ -881,7 +881,11 @@ function getCurrentMode() {
 
 function applySavedTheme() {
   const saved = localStorage.getItem(UI.THEME_KEY);
-  if (saved === 'dark' || saved === 'light') applyTheme(saved, false);
+  // Dark is the default for new users (no saved choice yet). The inline
+  // bootstrap in index.html already applied it pre-paint; applying again
+  // here (without persisting) keeps the toggle icon/aria-label in sync.
+  // The choice is only written to storage once the user toggles.
+  applyTheme(saved === 'light' ? 'light' : 'dark', false);
 }
 
 function applyTheme(theme, persist = true) {

@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,9 +9,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    // Default theme for new users is dark; returning users keep the theme
+    // they chose with the toggle button. Runs before first paint (no flash).
+    try {
+      var savedTheme = localStorage.getItem('indro_ui_theme');
+      document.documentElement.setAttribute('data-theme', savedTheme === 'light' ? 'light' : 'dark');
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
   <!-- Asset version: bump the ?v= value whenever app.js / styles.css change,
        so browsers fetch fresh files instead of serving cached copies. -->
-  <link rel="stylesheet" href="./styles.css?v=20261218.2" />
+  <link rel="stylesheet" href="./styles.css?v=20261218.3" />
 </head>
 <body>
   <div class="page-bg" aria-hidden="true">
@@ -40,8 +50,8 @@
       </div>
       <div class="topbar-actions">
         <span class="mode-badge" title="Mode Cak IP: tanya-jawab satu per satu">Cak IP</span>
-        <button id="themeToggle" class="btn btn-ghost btn-icon" type="button" aria-label="Ganti tema" title="Ganti tema terang/gelap">
-          <span class="theme-icon" aria-hidden="true">☾</span>
+        <button id="themeToggle" class="btn btn-ghost btn-icon" type="button" aria-label="Ganti tema terang" title="Ganti tema terang/gelap">
+          <span class="theme-icon" aria-hidden="true">☀</span>
         </button>
         <button id="newDraftBtn" class="btn btn-ghost" type="button" title="Mulai draft baru">+ Draft Baru</button>
       </div>
@@ -325,6 +335,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="./app.js?v=20261218.2"></script>
+  <script type="module" src="./app.js?v=20261218.3"></script>
 </body>
 </html>
