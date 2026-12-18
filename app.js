@@ -15,6 +15,7 @@ const els = {
   templateCards: document.getElementById('templateCards'),
   templateBadge: document.getElementById('templateBadge'),
   chatLog: document.getElementById('chatLog'),
+  clearChatBtn: document.getElementById('clearChatBtn'),
   narrativeInput: document.getElementById('narrativeInput'),
   generateBtn: document.getElementById('generateBtn'),
   skipQuestionsBtn: document.getElementById('skipQuestionsBtn'),
@@ -101,6 +102,19 @@ const UI = {
   MODE_KEY: 'indro_ui_mode',
 };
 
+// The chat always keeps one example exchange (1 user question + 1 bot answer)
+// as a guide: on first load, after Clear Bot, and on a new draft.
+function exampleChat() {
+  const at = new Date().toISOString();
+  return [
+    { role: 'user', content: 'Bantu saya buatkan caption promosi kelas AI untuk pemilik warung, bahasanya sederhana, targetnya agar mau daftar.', at },
+    { role: 'bot', content: 'Siap! Contoh alurnya begini: saya susun draft **INDRO** dari narasimu, lalu tanya satu per satu bila ada info yang kurang. Setelah itu tinggal periksa/edit draftnya, lalu salin prompt-nya untuk ditempel ke ChatGPT, Claude, Gemini, atau AI lainnya. Yuk, tulis kebutuhanmu di kolom bawah untuk mulai — sebutkan tujuan, audiens, data/batasan, dan format hasil yang kamu mau.', at },
+  ];
+}
+function seedExampleChat() {
+  draft.chat = exampleChat();
+}
+
 // ---------- Init ----------
 function init() {
   populateTemplateSelect();
@@ -112,8 +126,7 @@ function init() {
   renderAll();
   syncStepState();
   if (!draft.chat.length) {
-    pushBotMessage('Ceritakan kebutuhanmu. Saya akan merangkainya jadi prompt **INDRO** yang siap ditempel ke ChatGPT, Claude, Gemini, atau AI lainnya.');
-    pushBotMessage('Tips cepat: sebutkan **tujuan**, **audiens**, **data/batasan**, dan **format hasil** yang kamu mau.');
+    seedExampleChat();
     renderChat();
   }
   // On first access the chat slider starts at the top, not the bottom.
@@ -220,6 +233,7 @@ function bindEvents() {
   els.copyBtn.addEventListener('click', onCopy);
   if (els.copyBtnMobile) els.copyBtnMobile.addEventListener('click', onCopy);
   els.clearHistoryBtn.addEventListener('click', onClearHistory);
+  if (els.clearChatBtn) els.clearChatBtn.addEventListener('click', onClearChat);
   els.resetBlocksBtn.addEventListener('click', onResetBlocks);
   els.exportHistoryBtn.addEventListener('click', onExportHistory);
   els.importHistoryBtn.addEventListener('click', () => els.importHistoryInput.click());
@@ -485,8 +499,9 @@ function onNewDraft() {
   draft = createEmptyDraft();
   els.templateSelect.value = '__auto__';
   els.narrativeInput.value = '';
-  pushBotMessage('Draft baru siap. Ceritakan kebutuhanmu, nanti saya rangkai jadi prompt INDRO.');
+  seedExampleChat();
   renderAll();
+  if (els.chatLog) els.chatLog.scrollTop = 0;
   showToast('Draft baru dibuat.');
 }
 
@@ -603,6 +618,16 @@ async function onImportHistoryFile(e) {
     console.error(err);
     showToast('Gagal impor JSON: ' + (err?.message || 'format tidak valid'));
   }
+}
+
+// Clear Bot only cleans the conversation view (and always leaves the one
+// example exchange). The INDRO draft, template, and pending questions stay.
+function onClearChat() {
+  seedExampleChat();
+  renderChat();
+  if (els.chatLog) els.chatLog.scrollTop = 0;
+  if (hasContent(draft)) persistDraft(true);
+  showToast('Percakapan dibersihkan. Ini contoh percakapannya.');
 }
 
 function onClearHistory() {

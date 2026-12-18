@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- Asset version: bump the ?v= value whenever app.js / styles.css change,
        so browsers fetch fresh files instead of serving cached copies. -->
-  <link rel="stylesheet" href="./styles.css?v=20261218.1" />
+  <link rel="stylesheet" href="./styles.css?v=20261218.2" />
 </head>
 <body>
   <div class="page-bg" aria-hidden="true">
@@ -93,7 +93,11 @@
           </div>
         </div>
 
-        <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Percakapan"></div>
+        <div class="chat-head">
+          <p class="chat-head-label"><span class="chat-head-dot" aria-hidden="true"></span>Percakapan</p>
+          <button id="clearChatBtn" class="btn btn-ghost btn-small" type="button" title="Bersihkan percakapan dan tampilkan contoh">Clear Bot</button>
+        </div>
+        <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Percakapan INDRO Bot"></div>
 
         <div class="composer">
           <label class="field-label" for="narrativeInput" id="composerLabel">NARASI / KEBUTUHAN</label>
@@ -321,6 +325,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-  <script type="module" src="./app.js?v=20261218.1"></script>
+  <script type="module" src="./app.js?v=20261218.2"></script>
 </body>
 </html>

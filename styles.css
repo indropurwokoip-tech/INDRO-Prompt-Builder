@@ -244,6 +244,9 @@ html[data-theme="dark"] .clarify-banner { color: #f6d48a; }
 .clarify-banner p { margin: 0; font-size: 13px; line-height: 1.55; }
 
 /* Chat */
+.chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 8px; }
+.chat-head-label { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); display: flex; align-items: center; gap: 7px; }
+.chat-head-dot { width: 8px; height: 8px; border-radius: 999px; background: #16a34a; display: inline-block; flex-shrink: 0; }
 .chat-log {
   display: flex; flex-direction: column; gap: 10px; min-height: 180px; max-height: 360px;
   overflow: auto; padding: 4px 2px;
