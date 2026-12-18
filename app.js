@@ -114,7 +114,10 @@ function init() {
   if (!draft.chat.length) {
     pushBotMessage('Ceritakan kebutuhanmu. Saya akan merangkainya jadi prompt **INDRO** yang siap ditempel ke ChatGPT, Claude, Gemini, atau AI lainnya.');
     pushBotMessage('Tips cepat: sebutkan **tujuan**, **audiens**, **data/batasan**, dan **format hasil** yang kamu mau.');
+    renderChat();
   }
+  // On first access the chat slider starts at the top, not the bottom.
+  if (els.chatLog) els.chatLog.scrollTop = 0;
 }
 
 function populateTemplateSelect() {
@@ -168,10 +171,10 @@ function populateTemplateCards() {
 }
 
 function currentTemplateCardId() {
+  // The card highlight follows only the user's explicit choice.
+  // It defaults to Auto and stays Auto until the user picks another card.
   const sel = els.templateSelect ? els.templateSelect.value : '__auto__';
-  if (sel && sel !== '__auto__') return sel;
-  if (draft.sourceNarrative && draft.templateId) return draft.templateId;
-  return '__auto__';
+  return sel && TEMPLATE_BY_ID[sel] ? sel : '__auto__';
 }
 
 function syncTemplateCards() {
@@ -445,6 +448,7 @@ function onFillExampleAnswers() {
 function onTemplateChange() {
   const val = els.templateSelect.value;
   if (val === '__auto__') {
+    syncTemplateCards();
     showToast('Mode auto: template akan dipilih dari narasi berikutnya.');
     return;
   }
@@ -649,13 +653,9 @@ function renderAll() {
 function syncTemplateUI() {
   const name = draft.templateName || (TEMPLATE_BY_ID[draft.templateId]?.name) || 'Umum';
   els.templateBadge.textContent = `Template: ${name}`;
-  // keep select in sync when draft loaded from history
-  if (draft.templateId && TEMPLATE_BY_ID[draft.templateId]) {
-    // don't force-change if user is in auto mode and no narrative yet
-    if (draft.sourceNarrative || els.templateSelect.value !== '__auto__') {
-      els.templateSelect.value = draft.templateId;
-    }
-  }
+  // Deliberately do NOT overwrite the Jenis Kebutuhan selector from the draft:
+  // it defaults to Auto and only changes when the user picks a card/dropdown.
+  // An auto-detected draft template still shows in the badge above.
   // update copy mode radios
   document.querySelectorAll('input[name="copyMode"]').forEach((r) => {
     r.checked = r.value === (draft.copyMode || 'indro');
