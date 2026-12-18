@@ -761,7 +761,7 @@ function escapeHtml(s) {
 
 function renderComposerState() {
   const clarifying = draft.phase === 'clarify' && draft.pendingQuestions.length > 0;
-  els.composerLabel.textContent = clarifying ? 'Jawaban untuk ' + (labelFor(draft.pendingQuestions[0].field) || 'klarifikasi') : 'Narasi / kebutuhan';
+  els.composerLabel.textContent = clarifying ? 'Jawaban untuk ' + (labelFor(draft.pendingQuestions[0].field) || 'klarifikasi') : 'NARASI / KEBUTUHAN';
   els.generateBtn.innerHTML = clarifying ? 'Kirim Jawaban' : '<span aria-hidden="true">&#10022;</span> Buat Draft INDRO';
   els.skipQuestionsBtn.style.display = clarifying ? 'inline-flex' : 'none';
   els.exampleAnswerBtn.style.display = clarifying ? 'inline-flex' : 'none';
