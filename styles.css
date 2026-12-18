@@ -432,6 +432,7 @@ html[data-theme="dark"] .btn-danger-text { color: #fca5a5; background: #2a171a; 
 .footer { padding: 18px 4px 0; color: var(--ink-muted); font-size: 13px; text-align: center; }
 .footer p { margin: 0; }
 .footer strong { color: var(--primary); }
+.footer-credit { margin-top: 6px !important; font-size: 12px; color: var(--ink-faint); }
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(10px);
   background: #1e293b; color: #f8fafc; padding: 12px 18px; border-radius: 12px; font-size: 14px; font-weight: 600;
