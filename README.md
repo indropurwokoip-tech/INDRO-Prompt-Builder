@@ -23,7 +23,7 @@ Web app sederhana untuk mengubah narasi/skenario menjadi prompt terstruktur deng
 - Tautan cepat ke ChatGPT / Gemini / Claude setelah menyalin
 - Indikator 3 langkah (tulis → cek draft → salin)
 - Mode Cepat (fokus ke blok inti), Mode Lengkap, dan Mode Wizard (tanya-jawab satu per satu, panel draft muncul setelah draft dibuat)
-- Di desktop, panel kiri/kanan tetap terlihat dengan scroll internal sehingga preview selalu terpin di kolom kanan
+- Satu laman mengalir di semua ukuran layar: panel kiri/kanan berdampingan di desktop dengan satu scroll halaman (tanpa panel sticky/scroll internal), bertumpuk di layar kecil
 - Tema terang/gelap + tipografi Manrope
 - Riwayat lokal di browser (localStorage), tersembunyi dalam panel ringkas
 - Ekspor / impor riwayat sebagai file JSON

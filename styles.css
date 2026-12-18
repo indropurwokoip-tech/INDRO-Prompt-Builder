@@ -279,8 +279,8 @@ html[data-theme="dark"] .msg.user { color: #d7e7ff; }
 
 /* Draft */
 .panel-head-draft { align-items: flex-start; }
-.draft-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.save-state { font-size: 11px; color: var(--ink-faint); font-weight: 600; }
+.draft-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.save-state { font-size: 11px; color: var(--ink-faint); font-weight: 600; width: 100%; text-align: right; }
 .save-state.saved { color: #16a34a; }
 .draft-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: -2px; }
 .draft-toolbar-left { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -293,6 +293,7 @@ html[data-theme="dark"] .msg.user { color: #d7e7ff; }
 .block-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   transition: border-color var(--transition), box-shadow var(--transition); overflow: hidden;
+  flex-shrink: 0;
 }
 .block-card:focus-within { border-color: #b7d1ff; box-shadow: 0 0 0 4px rgba(37,99,235,0.06); }
 .block-card.is-core { border-color: #d5e2f5; }
@@ -454,19 +455,14 @@ body.mode-wizard .panel-draft[hidden-panel="true"] { display: none; }
 body.mode-wizard .steps-bar { max-width: 920px; margin-left: auto; margin-right: auto; width: 100%; }
 body.mode-wizard .chat-log { max-height: 300px; }
 
-/* Desktop: panels stay in view; blocks/chat scroll internally so the preview
-   stays pinned at the bottom of the right column while editing. */
+/* Desktop: ONE continuous page. The two panels sit side by side but the
+   page itself is the only thing that scrolls — no sticky panels, no
+   per-panel scrollbars, no height caps clipping the block cards. */
 @media (min-width: 1121px) {
-  .workspace { align-items: start; }
-  .panel-chat, .panel-draft {
-    position: sticky; top: 16px;
-    max-height: calc(100vh - 32px);
-  }
-  .panel-draft .blocks { overflow-y: auto; min-height: 120px; padding-right: 2px; scrollbar-width: thin; }
-  .panel-chat .chat-log { flex: 1 1 auto; min-height: 120px; }
+  .workspace { align-items: stretch; }
   .preview-wrap {
     background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px;
-    padding: 12px; flex-shrink: 0;
+    padding: 12px;
   }
   .template-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -499,7 +495,8 @@ body.mode-wizard .chat-log { max-height: 300px; }
   .panel-head { flex-direction: column; align-items: flex-start; }
   .panel-head-right-meta { width: 100%; justify-content: flex-start; }
   .template-picker-inline, .template-picker-inline select { width: 100%; min-width: 0; }
-  .draft-meta { align-items: flex-start; }
+  .draft-meta { align-items: flex-start; justify-content: flex-start; }
+  .save-state { text-align: left; }
   .msg { max-width: 100%; }
   .composer-foot { flex-direction: column; align-items: stretch; }
   .composer-actions { width: 100%; }
