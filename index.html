@@ -40,6 +40,7 @@
         <div class="mode-switch" role="radiogroup" aria-label="Mode tampilan">
           <label class="mode-pill"><input type="radio" name="uiMode" value="lengkap" checked><span>Mode Lengkap</span></label>
           <label class="mode-pill"><input type="radio" name="uiMode" value="cepat"><span>Mode Cepat</span></label>
+          <label class="mode-pill"><input type="radio" name="uiMode" value="wizard"><span>Wizard</span></label>
         </div>
         <button id="themeToggle" class="btn btn-ghost btn-icon" type="button" aria-label="Ganti tema" title="Ganti tema terang/gelap">
           <span class="theme-icon" aria-hidden="true">☾</span>
@@ -71,6 +72,11 @@
             </label>
             <span class="pill pill-soft" id="modePill">Tanpa API key</span>
           </div>
+        </div>
+
+        <div class="template-cards-wrap">
+          <p class="field-label template-cards-title">Jenis kebutuhan <span class="template-cards-title-sub">(opsional — atau langsung tulis bebas)</span></p>
+          <div class="template-cards" id="templateCards" role="group" aria-label="Pilih template cepat"></div>
         </div>
 
         <div class="quick-examples" aria-label="Contoh cepat">

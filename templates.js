@@ -22,6 +22,9 @@ export const TEMPLATES = [
   {
     id: 'konten-sosmed',
     name: 'Konten Sosial Media',
+    icon: '📱',
+    desc: 'Caption, konten & promosi sosmed',
+    example: 'Saya mau bikin 5 caption Instagram untuk promosi kelas AI bagi pemilik warung. Bahasanya sederhana dan mengajak.',
     keywords: ['caption', 'promosi', 'iklan', 'sosmed', 'social media', 'instagram', 'ig', 'tiktok', 'facebook', 'fb', 'wa', 'whatsapp', 'jualan', 'umkm', 'konten', 'postingan', 'copywriting', 'reels', 'thread'],
     defaults: {
       role: 'Bertindak sebagai copywriter media sosial yang memahami audiens Indonesia.',
@@ -39,6 +42,9 @@ export const TEMPLATES = [
   {
     id: 'edukasi',
     name: 'Materi Edukasi',
+    icon: '🎓',
+    desc: 'Materi, penjelasan & latihan belajar',
+    example: 'Jelaskan konsep inflasi untuk siswa SMA dengan contoh sehari-hari. Jangan terlalu teknis.',
     keywords: ['jelaskan', 'ajarkan', 'materi', 'pelajaran', 'siswa', 'mahasiswa', 'modul', 'belajar', 'kursus', 'kelas', 'tutorial', 'edukasi', 'guru', 'dosen', 'latihan', 'soal', 'bab'],
     defaults: {
       role: 'Bertindak sebagai pengajar yang komunikatif, sabar, dan mudah dipahami.',
@@ -56,6 +62,9 @@ export const TEMPLATES = [
   {
     id: 'analisis-bisnis',
     name: 'Analisis Bisnis',
+    icon: '💹',
+    desc: 'Analisis masalah bisnis & rekomendasi',
+    example: 'Analisis kenapa penjualan kopi turun minggu ini. Data: omzet turun 20%, hujan 4 hari, stok cup habis 2 hari. Beri rekomendasi aksi.',
     keywords: ['analisis', 'analisa', 'kenapa', 'mengapa', 'turun', 'naik', 'evaluasi', 'masalah', 'strategi', 'rekomendasi', 'bisnis', 'penjualan', 'omzet', 'profit', 'laba', 'kinerja', 'performa', 'marketing', 'pelanggan', 'customer'],
     defaults: {
       role: 'Bertindak sebagai analis bisnis yang praktis dan berorientasi pada solusi.',
@@ -73,6 +82,9 @@ export const TEMPLATES = [
   {
     id: 'coding',
     name: 'Coding / Teknis',
+    icon: '💻',
+    desc: 'Kode, bugfix & penjelasan teknis',
+    example: 'Buatkan fungsi JavaScript untuk validasi email dan nomor HP Indonesia, lengkap dengan contoh uji.',
     keywords: ['kode', 'code', 'coding', 'fungsi', 'function', 'bug', 'error', 'api', 'script', 'javascript', 'js', 'python', 'sql', 'html', 'css', 'react', 'node', 'program', 'aplikasi', 'website', 'web', 'database', 'query', 'refactor', 'debug'],
     defaults: {
       role: 'Bertindak sebagai software engineer berpengalaman yang menulis kode bersih dan mudah dipahami.',
@@ -90,6 +102,9 @@ export const TEMPLATES = [
   {
     id: 'penulisan-profesional',
     name: 'Penulisan Profesional',
+    icon: '✉️',
+    desc: 'Email, surat, proposal & dokumen resmi',
+    example: 'Tuliskan email lamaran kerja untuk posisi admin, nada formal, satu halaman.',
     keywords: ['email', 'surat', 'proposal', 'laporan', 'pengumuman', 'lamaran', 'memo', 'notulen', 'undangan', 'balasan', 'reply', 'pesan resmi', 'dokumen', 'kata sambutan', 'sop'],
     defaults: {
       role: 'Bertindak sebagai penulis profesional yang komunikatif, sopan, dan jelas.',
@@ -107,6 +122,9 @@ export const TEMPLATES = [
   {
     id: 'ringkasan-riset',
     name: 'Ringkasan / Riset',
+    icon: '🔍',
+    desc: 'Rangkum, bandingkan & simpulkan',
+    example: 'Rangkum poin penting dari artikel ini dan buat kesimpulan singkat dalam bentuk poin.',
     keywords: ['rangkum', 'ringkas', 'intisari', 'resume', 'poin penting', 'bandingkan', 'perbandingan', 'riset', 'research', 'simpulkan', 'kesimpulan', 'summary', 'tinjau'],
     defaults: {
       role: 'Bertindak sebagai asisten riset yang teliti dan objektif.',
@@ -124,6 +142,9 @@ export const TEMPLATES = [
   {
     id: 'brainstorming',
     name: 'Brainstorming Ide',
+    icon: '💡',
+    desc: 'Ide nama, konten, produk & konsep',
+    example: 'Berikan 10 ide nama brand kopi kekinian yang unik dan mudah diingat.',
     keywords: ['ide', 'idekan', 'brainstorm', 'brainstorming', 'alternatif', 'inspirasi', 'konsep', 'usulan', 'saran', 'gagasan', 'nama brand', 'nama produk', 'referensi'],
     defaults: {
       role: 'Bertindak sebagai konsultan kreatif yang memberikan ide segar namun relevan.',
@@ -141,6 +162,9 @@ export const TEMPLATES = [
   {
     id: 'prompt-gambar',
     name: 'Prompt Gambar / Visual',
+    icon: '🎨',
+    desc: 'Prompt gambar, poster & visual',
+    example: 'Buatkan prompt gambar untuk poster promo kopi, gaya ilustrasi hangat, rasio 4:5.',
     keywords: ['gambar', 'image', 'ilustrasi', 'illustration', 'poster', 'logo', 'foto', 'photo', 'visual', 'desain', 'design', 'art', 'lukisan', 'thumbnail', 'banner', 'midjourney', 'dall-e', 'stable diffusion', 'flux'],
     defaults: {
       role: 'Bertindak sebagai art director dan prompt engineer visual.',
@@ -158,6 +182,9 @@ export const TEMPLATES = [
   {
     id: 'umum',
     name: 'Umum (Fallback)',
+    icon: '✨',
+    desc: 'Lainnya — bebas, tanpa template khusus',
+    example: 'Bantu saya menyusun rencana belajar bahasa Inggris 30 hari untuk pemula.',
     keywords: [],
     defaults: {
       role: 'Bertindak sebagai asisten ahli yang relevan dengan kebutuhan saya.',

@@ -12,6 +12,7 @@ let autoSaveTimer = null;
 // ---------- Elements ----------
 const els = {
   templateSelect: document.getElementById('templateSelect'),
+  templateCards: document.getElementById('templateCards'),
   templateBadge: document.getElementById('templateBadge'),
   chatLog: document.getElementById('chatLog'),
   narrativeInput: document.getElementById('narrativeInput'),
@@ -100,6 +101,7 @@ const UI = {
 // ---------- Init ----------
 function init() {
   populateTemplateSelect();
+  populateTemplateCards();
   bindEvents();
   applySavedTheme();
   applySavedMode();
@@ -128,6 +130,79 @@ function populateTemplateSelect() {
   els.templateSelect.innerHTML = '';
   els.templateSelect.appendChild(frag);
   els.templateSelect.value = '__auto__';
+}
+
+function populateTemplateCards() {
+  if (!els.templateCards) return;
+  els.templateCards.innerHTML = '';
+  const autoBtn = document.createElement('button');
+  autoBtn.type = 'button';
+  autoBtn.className = 'template-card';
+  autoBtn.dataset.templateId = '__auto__';
+  autoBtn.setAttribute('aria-pressed', 'false');
+  autoBtn.title = 'Template dipilih otomatis dari narasimu';
+  const aIcon = document.createElement('span'); aIcon.className = 'tc-icon'; aIcon.textContent = '\uD83E\uDD16'; aIcon.setAttribute('aria-hidden', 'true');
+  const aName = document.createElement('span'); aName.className = 'tc-name'; aName.textContent = 'Auto';
+  const aDesc = document.createElement('span'); aDesc.className = 'tc-desc'; aDesc.textContent = 'Deteksi otomatis dari narasi';
+  autoBtn.append(aIcon, aName, aDesc);
+  autoBtn.addEventListener('click', () => onTemplateCardClick('__auto__', autoBtn));
+  els.templateCards.appendChild(autoBtn);
+
+  for (const t of TEMPLATES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'template-card';
+    btn.dataset.templateId = t.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.title = t.example ? `Contoh: ${t.example}` : t.name;
+    const icon = document.createElement('span'); icon.className = 'tc-icon'; icon.textContent = t.icon || '\u2728'; icon.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span'); name.className = 'tc-name'; name.textContent = t.name.replace(' (Fallback)', '');
+    const desc = document.createElement('span'); desc.className = 'tc-desc'; desc.textContent = t.desc || '';
+    btn.append(icon, name, desc);
+    btn.addEventListener('click', () => onTemplateCardClick(t.id, btn));
+    els.templateCards.appendChild(btn);
+  }
+}
+
+function currentTemplateCardId() {
+  const sel = els.templateSelect ? els.templateSelect.value : '__auto__';
+  if (sel && sel !== '__auto__') return sel;
+  if (draft.sourceNarrative && draft.templateId) return draft.templateId;
+  return '__auto__';
+}
+
+function syncTemplateCards() {
+  if (!els.templateCards) return;
+  const active = currentTemplateCardId();
+  els.templateCards.querySelectorAll('[data-template-id]').forEach((btn) => {
+    const selected = btn.dataset.templateId === active;
+    btn.classList.toggle('selected', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+  });
+}
+
+function onTemplateCardClick(id) {
+  if (id === '__auto__') {
+    els.templateSelect.value = '__auto__';
+    syncTemplateCards();
+    showToast('Mode auto: template dipilih dari narasi berikutnya.');
+    els.narrativeInput.focus();
+    return;
+  }
+  const template = TEMPLATE_BY_ID[id];
+  if (!template) return;
+  const already = els.templateSelect.value === id;
+  if (!already) {
+    els.templateSelect.value = id;
+    onTemplateChange();
+  } else {
+    syncTemplateCards();
+  }
+  // Onboarding: offer a concrete example the first time a card is picked.
+  if (!els.narrativeInput.value.trim() && template.example) {
+    els.narrativeInput.value = template.example;
+  }
+  els.narrativeInput.focus();
 }
 
 function bindEvents() {
@@ -276,7 +351,7 @@ function handleNewNarrative(narrativeText) {
   draft.sourceNarrative = narrativeText;
   draft.blocks = blocks;
   draft.status = status;
-  draft.pendingQuestions = getClarifyingQuestions(template, status, blocks, 3);
+  draft.pendingQuestions = getClarifyingQuestions(template, status, blocks, maxQuestions());
   draft.phase = draft.pendingQuestions.length ? 'clarify' : 'ready';
   if (!draft.createdAt) draft.createdAt = new Date().toISOString();
   draft.updatedAt = new Date().toISOString();
@@ -296,6 +371,9 @@ function handleNewNarrative(narrativeText) {
   renderAll();
   persistDraft(true);
   showToast('Draft INDRO berhasil dibuat.');
+  if (getCurrentMode() === 'wizard' && els.draftPanel) {
+    els.draftPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function handleClarificationAnswer(answerText) {
@@ -314,7 +392,7 @@ function handleClarificationAnswer(answerText) {
 
   draft.status = computeStatus(draft.blocks);
   const template = TEMPLATE_BY_ID[draft.templateId] || TEMPLATE_BY_ID['umum'];
-  const nextQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+  const nextQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, maxQuestions());
 
   // avoid infinite loop on same question set
   const same = nextQuestions.length === questions.length && nextQuestions.every((q, i) => q.field === questions[i].field);
@@ -383,7 +461,7 @@ function onTemplateChange() {
     if (!draft.blocks.role || draft.blocks.role.length < 8) draft.blocks.role = template.defaults.role;
     if (!draft.blocks.output || draft.blocks.output.length < 8) draft.blocks.output = template.defaults.output;
     draft.status = computeStatus(draft.blocks);
-    draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+    draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, maxQuestions());
     draft.phase = draft.pendingQuestions.length ? 'clarify' : 'ready';
     pushBotMessage(`Template diubah ke **${template.name}**. Draft tetap dipertahankan, tapi saran/pertanyaan menyesuaikan template.`);
   }
@@ -421,7 +499,7 @@ function onResetBlocks() {
     output: template?.defaults?.output || '',
   };
   draft.status = computeStatus(draft.blocks);
-  draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+  draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, maxQuestions());
   draft.phase = draft.pendingQuestions.length ? 'clarify' : (draft.sourceNarrative ? 'ready' : 'idle');
   renderAll();
   persistDraft(true);
@@ -435,7 +513,7 @@ function onResetField(field) {
   else if (field === 'output') draft.blocks.output = template?.defaults?.output || '';
   else draft.blocks[field] = '';
   draft.status = computeStatus(draft.blocks);
-  draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, 3);
+  draft.pendingQuestions = getClarifyingQuestions(template, draft.status, draft.blocks, maxQuestions());
   draft.phase = draft.pendingQuestions.length ? 'clarify' : (draft.sourceNarrative ? 'ready' : 'idle');
   renderAll();
   persistDraft(true);
@@ -574,6 +652,7 @@ function syncTemplateUI() {
   document.querySelectorAll('input[name="copyMode"]').forEach((r) => {
     r.checked = r.value === (draft.copyMode || 'indro');
   });
+  syncTemplateCards();
 }
 
 function renderFields() {
@@ -683,6 +762,7 @@ function renderComposerState() {
 
 function renderHistory() {
   const list = els.historyList;
+  if (els.historyCount) els.historyCount.textContent = String(appState.drafts.length);
   list.innerHTML = '';
   if (!appState.drafts.length) {
     const empty = document.createElement('div');
@@ -783,17 +863,53 @@ function toggleTheme() {
 
 function applySavedMode() {
   const saved = localStorage.getItem(UI.MODE_KEY);
-  applyMode(saved === 'cepat' ? 'cepat' : 'lengkap', false);
+  applyMode(saved === 'cepat' || saved === 'wizard' ? saved : 'lengkap', false);
+}
+
+function maxQuestions() {
+  return getCurrentMode() === 'wizard' ? 1 : 3;
+}
+
+function setBlockOpen(field, open) {
+  const t = els.toggles[field];
+  const b = els.bodies[field];
+  if (!t || !b) return;
+  t.setAttribute('aria-expanded', String(open));
+  b.hidden = !open;
+}
+
+function syncWizardPanel() {
+  if (!els.draftPanel) return;
+  const wizard = getCurrentMode() === 'wizard';
+  const hasDraft = Boolean(draft.sourceNarrative || BLOCK_FIELDS.some((f) => (draft.blocks[f] || '').trim()));
+  els.draftPanel.setAttribute('hidden-panel', String(wizard && !hasDraft));
 }
 
 function applyMode(mode, persist = true) {
-  const input = document.querySelector('input[name="uiMode"][value="' + mode + '"]');
+  const valid = mode === 'cepat' || mode === 'wizard' ? mode : 'lengkap';
+  const input = document.querySelector('input[name="uiMode"][value="' + valid + '"]');
   if (input) input.checked = true;
-  document.body.classList.toggle('mode-cepat', mode === 'cepat');
+  document.body.classList.toggle('mode-cepat', valid === 'cepat');
+  document.body.classList.toggle('mode-wizard', valid === 'wizard');
   if (persist) {
-    try { localStorage.setItem(UI.MODE_KEY, mode); } catch { /* ignore */ }
-    showToast(mode === 'cepat' ? 'Mode Cepat: fokus tulis ? draft ? salin.' : 'Mode Lengkap: semua blok INDRO tersedia.');
+    try { localStorage.setItem(UI.MODE_KEY, valid); } catch { /* ignore */ }
+    const msgs = {
+      cepat: 'Mode Cepat: fokus tulis \u2192 draft \u2192 salin. Blok N & R diringkas.',
+      wizard: 'Mode Wizard: satu pertanyaan klarifikasi per giliran.',
+      lengkap: 'Mode Lengkap: semua blok INDRO tersedia.',
+    };
+    showToast(msgs[valid]);
+    if (valid === 'cepat' || valid === 'wizard') {
+      setBlockOpen('narrative', false);
+      setBlockOpen('role', false);
+    }
+    if (valid === 'lengkap') {
+      setBlockOpen('instruction', true);
+      setBlockOpen('data', true);
+      setBlockOpen('output', true);
+    }
   }
+  syncWizardPanel();
   syncStepState();
 }
 
@@ -823,7 +939,8 @@ function syncClarifyBanner() {
   if (!clarifying) return;
   const fields = draft.pendingQuestions.map((q) => labelFor(q.field)).filter(Boolean);
   const focus = fields.slice(0, 2).join(' dan ');
-  els.clarifyBannerTitle.textContent = 'Butuh ' + draft.pendingQuestions.length + ' info singkat' + (focus ? ' (' + focus + ')' : '');
+  const wizardPrefix = getCurrentMode() === 'wizard' ? 'Wizard \u2014 ' : '';
+  els.clarifyBannerTitle.textContent = wizardPrefix + 'Butuh ' + draft.pendingQuestions.length + ' info singkat' + (focus ? ' (' + focus + ')' : '');
   els.clarifyBannerText.textContent = draft.pendingQuestions[0]?.question || 'Jawab singkat pertanyaan di bawah supaya prompt lebih pas.';
 }
 
