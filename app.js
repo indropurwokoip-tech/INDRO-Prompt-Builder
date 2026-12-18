@@ -247,9 +247,7 @@ function bindEvents() {
     });
   }
   if (els.themeToggle) els.themeToggle.addEventListener('click', toggleTheme);
-  document.querySelectorAll('input[name="uiMode"]').forEach((r) => {
-    r.addEventListener('change', () => applyMode(r.value, true));
-  });
+  // No mode switcher anymore: Cak IP (wizard) is the only mode.
 
   els.templateSelect.addEventListener('change', onTemplateChange);
 
@@ -853,8 +851,7 @@ function onDeleteDraft(id) {
 
 // ---------- UI helpers ----------
 function getCurrentMode() {
-  const checked = document.querySelector('input[name="uiMode"]:checked');
-  return checked ? checked.value : 'lengkap';
+  return 'wizard';
 }
 
 function applySavedTheme() {
@@ -878,12 +875,12 @@ function toggleTheme() {
 }
 
 function applySavedMode() {
-  const saved = localStorage.getItem(UI.MODE_KEY);
-  applyMode(saved === 'cepat' || saved === 'wizard' ? saved : 'lengkap', false);
+  // Any previously saved lengkap/cepat choice is intentionally discarded.
+  applyMode('wizard', false);
 }
 
 function maxQuestions() {
-  return getCurrentMode() === 'wizard' ? 1 : 3;
+  return 1;
 }
 
 function setBlockOpen(field, open) {
@@ -896,34 +893,13 @@ function setBlockOpen(field, open) {
 
 function syncWizardPanel() {
   if (!els.draftPanel) return;
-  const wizard = getCurrentMode() === 'wizard';
-  els.draftPanel.setAttribute('hidden-panel', String(wizard && !hasMeaningfulDraft()));
+  els.draftPanel.setAttribute('hidden-panel', String(!hasMeaningfulDraft()));
 }
 
-function applyMode(mode, persist = true) {
-  const valid = mode === 'cepat' || mode === 'wizard' ? mode : 'lengkap';
-  const input = document.querySelector('input[name="uiMode"][value="' + valid + '"]');
-  if (input) input.checked = true;
-  document.body.classList.toggle('mode-cepat', valid === 'cepat');
-  document.body.classList.toggle('mode-wizard', valid === 'wizard');
-  if (persist) {
-    try { localStorage.setItem(UI.MODE_KEY, valid); } catch { /* ignore */ }
-    const msgs = {
-      cepat: 'Mode Cepat: fokus tulis \u2192 draft \u2192 salin. Blok N & R diringkas.',
-      wizard: 'Mode Wizard: satu pertanyaan klarifikasi per giliran.',
-      lengkap: 'Mode Lengkap: semua blok INDRO tersedia.',
-    };
-    showToast(msgs[valid]);
-    if (valid === 'cepat' || valid === 'wizard') {
-      setBlockOpen('narrative', false);
-      setBlockOpen('role', false);
-    }
-    if (valid === 'lengkap') {
-      setBlockOpen('instruction', true);
-      setBlockOpen('data', true);
-      setBlockOpen('output', true);
-    }
-  }
+function applyMode() {
+  document.body.classList.remove('mode-cepat');
+  document.body.classList.add('mode-wizard');
+  try { localStorage.setItem(UI.MODE_KEY, 'wizard'); } catch { /* ignore */ }
   syncWizardPanel();
   syncStepState();
 }
@@ -954,7 +930,7 @@ function syncClarifyBanner() {
   if (!clarifying) return;
   const fields = draft.pendingQuestions.map((q) => labelFor(q.field)).filter(Boolean);
   const focus = fields.slice(0, 2).join(' dan ');
-  const wizardPrefix = getCurrentMode() === 'wizard' ? 'Wizard \u2014 ' : '';
+  const wizardPrefix = 'Cak IP \u2014 ';
   els.clarifyBannerTitle.textContent = wizardPrefix + 'Butuh ' + draft.pendingQuestions.length + ' info singkat' + (focus ? ' (' + focus + ')' : '');
   els.clarifyBannerText.textContent = draft.pendingQuestions[0]?.question || 'Jawab singkat pertanyaan di bawah supaya prompt lebih pas.';
 }
